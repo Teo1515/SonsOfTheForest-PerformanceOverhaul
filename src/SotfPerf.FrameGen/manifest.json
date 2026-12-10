@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ToniMacaroni/RedLoader/main/MetadataSchema.json",
+  "id": "SotfPerfOverhaul.FrameGen",
+  "name": "SotF Performance Overhaul - Frame Generation (prototype)",
+  "author": "SotfPerfOverhaul",
+  "version": "0.5.1",
+  "description": "PROTOTYPE: feeds HDRP depth, motion vectors, HUD-less colour and camera constants to the D3D11->D3D12 frame-generation bridge.",
+  "gameVersion": "1.0.0",
+  "loaderVersion": "0.8.6",
+  "platform": "Client",
+  "type": "Mod"
+}

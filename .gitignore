@@ -1,0 +1,23 @@
+# build output
+bin/
+obj/
+*.user
+.vs/
+__pycache__/
+# never commit: NVIDIA/AMD/Intel SDKs (licensed, fetched separately), decompiled game code, test data
+third_party/
+tools/analysis/
+runtime/
+backups/
+backup/
+baseline/
+dist/
+*.zip
+*.dll
+*.pdb
+*.exe
+build/
+publish/
+
+# machine-specific build settings
+local.props

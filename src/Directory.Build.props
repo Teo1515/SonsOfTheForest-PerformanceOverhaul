@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Shared build settings of the mod projects.
+    - Game folder (compile-time references only, nothing is copied from the game):
+        dotnet build -c Release -p:GameDir="<...>\steamapps\common\Sons Of The Forest"
+      or put <GameDir> into an untracked ..\local.props (see docs/BUILDING.md).
+    - Release builds contain NO developer code. Developer builds (test switches, request files, self-test driver): -p:SotfDev=1
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\local.props" Condition="Exists('$(MSBuildThisFileDirectory)..\local.props')" />
+  <PropertyGroup>
+    <DefineConstants Condition="'$(SotfDev)' == '1'">$(DefineConstants);SOTF_DEV</DefineConstants>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/_/src/$(MSBuildProjectName)</PathMap>
+    <Authors>TEO</Authors>
+    <Copyright>Copyright (c) 2026 TEO</Copyright>
+  </PropertyGroup>
+  <Target Name="SotfRequireGameDir" BeforeTargets="ResolveAssemblyReferences" Condition="'$(GameDir)' == ''">
+    <Error Text="Set the game folder: dotnet build -c Release -p:GameDir=&quot;...\steamapps\common\Sons Of The Forest&quot; (or create local.props, see docs/BUILDING.md)" />
+  </Target>
+</Project>

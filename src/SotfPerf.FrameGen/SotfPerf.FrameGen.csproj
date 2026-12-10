@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SotF Performance Overhaul - Frame Generation mod (managed side: HDRP inputs, camera constants, settings).
+    dotnet build -c Release -p:GameDir="<game folder>"
+    References are read-only HintPaths into the game's _Redloader folder; nothing is copied from the game.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>SotfPerfOverhaul.FrameGen</AssemblyName>
+    <RootNamespace>SotfPerf.FrameGen</RootNamespace>
+    <Version>0.5.1</Version>
+    <RL>$(GameDir)\_Redloader</RL>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony"><HintPath>$(RL)\net6\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RedLoader"><HintPath>$(RL)\net6\RedLoader.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SonsSdk"><HintPath>$(RL)\net6\SonsSdk.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Runtime"><HintPath>$(RL)\net6\Il2CppInterop.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2CppInterop.Common"><HintPath>$(RL)\net6\Il2CppInterop.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Il2Cppmscorlib"><HintPath>$(RL)\Game\Il2Cppmscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine"><HintPath>$(RL)\Game\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(RL)\Game\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.NVIDIAModule"><HintPath>$(RL)\Game\UnityEngine.NVIDIAModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(RL)\Game\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ScreenCaptureModule"><HintPath>$(RL)\Game\UnityEngine.ScreenCaptureModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.RenderPipelines.Core.Runtime"><HintPath>$(RL)\Game\Unity.RenderPipelines.Core.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.RenderPipelines.HighDefinition.Runtime"><HintPath>$(RL)\Game\Unity.RenderPipelines.HighDefinition.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sons.Gui.Options"><HintPath>$(RL)\Game\Sons.Gui.Options.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sons.UiElements"><HintPath>$(RL)\Game\Sons.UiElements.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(RL)\Game\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(RL)\Game\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sons.Gui"><HintPath>$(RL)\Game\Sons.Gui.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Endnight"><HintPath>$(RL)\Game\Endnight.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sons.Save"><HintPath>$(RL)\Game\Sons.Save.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sons.Gameplay.GameSetup"><HintPath>$(RL)\Game\Sons.Gameplay.GameSetup.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

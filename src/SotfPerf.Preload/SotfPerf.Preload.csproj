@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SotF Performance Overhaul - early (RedLoader patcher stage) graphics hooks.
+    Installed to <Game>\_Redloader\Patchers\SotfPerfOverhaul.Preload.dll ; runs inside il2cpp_init, before Unity creates its D3D11 device.
+    dotnet build -c Release
+  -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>SotfPerfOverhaul.Preload</AssemblyName>
+    <RootNamespace>SotfPerf.Preload</RootNamespace>
+    <Version>0.5.1</Version>
+    <RL>$(GameDir)\_Redloader</RL>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="RedLoader"><HintPath>$(RL)\net6\RedLoader.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>
