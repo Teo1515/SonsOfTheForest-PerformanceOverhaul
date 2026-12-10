@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.6.0%20Beta%202-d9a441?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-0.6.0%20Beta%203-d9a441?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-2b7bb9?style=flat-square">
   <img alt="NVIDIA DLSS FG" src="https://img.shields.io/badge/NVIDIA%20DLSS%20FG-x2%20%7C%20x4%20(RTX%2050)-76b900?style=flat-square">
   <img alt="AMD FSR FG" src="https://img.shields.io/badge/AMD%20FSR%20FG-x2-ed1c24?style=flat-square">
