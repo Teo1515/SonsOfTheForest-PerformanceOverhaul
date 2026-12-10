@@ -1,5 +1,5 @@
 #if SOTF_DEV
-// developer measurement tool - compiled only into developer builds (-p:SotfDev=1)
+// Developer measurement tool (frame statistics capture / request files): compiled ONLY into developer builds (-p:SotfDev=1).
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -98,6 +98,7 @@ internal static unsafe class FrameLog
             _nf = 0; _flipPolls = 0; _flipErrors = 0; _flipLastHr = 0;
             var sc = Bridge.DisplayNative;
             if (sc == IntPtr.Zero) { _flipNote = "no display swapchain"; return; }
+            if (Bridge.UseFsr) { _fsrLastPc = uint.MaxValue; _fsrLastQ = -1; _flipNote = "FSR: AMD swapchain sampled on the render thread right after each Present (GetFrameStatistics, once per engine frame; no poller thread on AMD's object)"; return; }
             _plainStats = false;
             if (Com.QI(sc, IID_IDXGISwapChainMedia, out var media) != 0 || media == IntPtr.Zero)
             {
@@ -111,6 +112,28 @@ internal static unsafe class FrameLog
             _flipThread.Start();
             _flipNote = _plainStats ? "polling IDXGISwapChain::GetFrameStatistics (IDXGISwapChainMedia not available)" : "polling IDXGISwapChainMedia::GetFrameStatisticsMedia";
         }
+    }
+
+    private static uint _fsrLastPc = uint.MaxValue;
+    private static long _fsrLastQ = -1;
+
+    /// <summary>FSR mode: AMD's swapchain is sampled on the render thread (the thread that presents), once per engine frame right after
+    /// our Present, instead of a 4 kHz poller thread. Coarser (2 displayed frames per sample), mode 253 in *_flips.csv.</summary>
+    public static void SampleFsr(IntPtr sc)
+    {
+        if (!_capturing || sc == IntPtr.Zero || FlipPoll == null) return;
+        var st = stackalloc byte[40];
+        new Span<byte>(st, 40).Clear();
+        int hr = ((delegate* unmanaged<IntPtr, byte*, int>)Com.Fn(sc, 16))(sc, st);   // IDXGISwapChain::GetFrameStatistics
+        _flipPolls++;
+        if (hr != 0) { _flipErrors++; _flipLastHr = hr; return; }
+        uint pc = *(uint*)st; long q = *(long*)(st + 16);
+        if ((pc == _fsrLastPc && q == _fsrLastQ) || _nf >= MaxFlips) return;
+        int i = _nf;
+        FlipPoll[i] = Stopwatch.GetTimestamp(); FlipPc[i] = pc; FlipPrc[i] = *(uint*)(st + 4); FlipSrc[i] = *(uint*)(st + 8);
+        FlipQpc[i] = q; FlipMode[i] = 253;
+        _nf = i + 1;
+        _fsrLastPc = pc; _fsrLastQ = q;
     }
 
     /// <summary>Stops the poller and drops its swapchain reference (also called by the bridge before a swapchain is released).</summary>
@@ -160,7 +183,15 @@ internal static unsafe class FrameLog
     }
 
     // ------------------------------------------------------------------ finish: snapshot on the render thread, write on a worker
-    private static void Finish()
+    /// <summary>The game quits during a capture: write what was recorded so far, synchronously (before SL shuts down).</summary>
+    internal static void FinishOnExit()
+    {
+        if (!_capturing) return;
+        _flipNote += " (cut short: game exit)";
+        Finish(true);
+    }
+
+    private static void Finish(bool exiting = false)
     {
         _capturing = false;
         try
@@ -173,11 +204,12 @@ internal static unsafe class FrameLog
             var dlssg = new Dictionary<string, object>
             {
                 ["enabled"] = Fg.Enabled, ["mode"] = Fg.Mode, ["status"] = Fg.Status, ["numFramesActuallyPresented"] = Fg.NumFramesActuallyPresented,
-                ["broken"] = Fg.Broken, ["lastError"] = Fg.LastError, ["reflexOffTestSwitch"] = Fg.ReflexOff,
+                ["broken"] = Fg.Broken, ["lastError"] = Fg.LastError, ["reflexOffTestSwitch"] = Fg.ReflexOff, ["appliedMultiplier"] = Fg.Mode == 1 ? Fg.AppliedGenerated + 1 : 0, ["maxFramesToGenerate"] = Fg.MaxFramesToGenerate, ["fsr"] = Fsr.StatusText,
             };
             var reflex = Fg.ReflexLatencySummary();
             string label = _label, note = _flipNote; long polls = _flipPolls, errs = _flipErrors; int lastHr = _flipLastHr;
-            ThreadPool.QueueUserWorkItem(_ => Write(label, eng, engFg, disp, fPoll, fQ, fPc, fPrc, fSrc, fMode, dlssg, reflex, note, polls, errs, lastHr));
+            if (exiting) Write(label, eng, engFg, disp, fPoll, fQ, fPc, fPrc, fSrc, fMode, dlssg, reflex, note, polls, errs, lastHr);
+            else ThreadPool.QueueUserWorkItem(_ => Write(label, eng, engFg, disp, fPoll, fQ, fPc, fPrc, fSrc, fMode, dlssg, reflex, note, polls, errs, lastHr));
         }
         catch (Exception e) { Native.Log("framelog: finish failed " + e.Message); }
     }

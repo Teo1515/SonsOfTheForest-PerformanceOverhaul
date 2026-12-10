@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="242" viewBox="0 0 760 242" role="img" aria-label="Время кадра p99 — меньше лучше" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+<title>Время кадра p99 — меньше лучше</title>
+<text x="0" y="22" font-size="19" font-weight="600" fill="#e6edf3">Время кадра p99 — меньше лучше</text>
+<text x="0" y="44" font-size="13" fill="#9198a1">те же прогоны · 99 % кадров быстрее этого значения</text>
+<line x1="190.0" y1="64" x2="190.0" y2="208" stroke="#656c76" stroke-width="1"/>
+<text x="190.0" y="226" font-size="12" text-anchor="middle" fill="#9198a1">0</text>
+<line x1="315.0" y1="64" x2="315.0" y2="208" stroke="#30363d" stroke-width="1"/>
+<text x="315.0" y="226" font-size="12" text-anchor="middle" fill="#9198a1">5</text>
+<line x1="440.0" y1="64" x2="440.0" y2="208" stroke="#30363d" stroke-width="1"/>
+<text x="440.0" y="226" font-size="12" text-anchor="middle" fill="#9198a1">10</text>
+<line x1="565.0" y1="64" x2="565.0" y2="208" stroke="#30363d" stroke-width="1"/>
+<text x="565.0" y="226" font-size="12" text-anchor="middle" fill="#9198a1">15</text>
+<line x1="690.0" y1="64" x2="690.0" y2="208" stroke="#30363d" stroke-width="1"/>
+<text x="690.0" y="226" font-size="12" text-anchor="middle" fill="#9198a1">20</text>
+<text x="178" y="97.0" font-size="14" text-anchor="end" fill="#e6edf3">Выкл.</text>
+<path d="M190.0,78.0 H583.5 Q587.5,78.0 587.5,82.0 V102.0 Q587.5,106.0 583.5,106.0 H190.0 Z" fill="#338ced"><title>Выкл.: 15,9 мс</title></path>
+<text x="595.5" y="97.0" font-size="14" font-weight="600" fill="#e6edf3">15,9 мс</text>
+<text x="178" y="143.0" font-size="14" text-anchor="end" fill="#e6edf3">AMD FSR FG</text>
+<path d="M190.0,124.0 H633.5 Q637.5,124.0 637.5,128.0 V148.0 Q637.5,152.0 633.5,152.0 H190.0 Z" fill="#338ced"><title>AMD FSR FG: 17,9 мс</title></path>
+<text x="645.5" y="143.0" font-size="14" font-weight="600" fill="#e6edf3">17,9 мс</text>
+<text x="178" y="189.0" font-size="14" text-anchor="end" fill="#e6edf3">NVIDIA DLSS FG</text>
+<path d="M190.0,170.0 H583.5 Q587.5,170.0 587.5,174.0 V194.0 Q587.5,198.0 583.5,198.0 H190.0 Z" fill="#338ced"><title>NVIDIA DLSS FG: 15,9 мс</title></path>
+<text x="595.5" y="189.0" font-size="14" font-weight="600" fill="#e6edf3">15,9 мс</text>
+</svg>

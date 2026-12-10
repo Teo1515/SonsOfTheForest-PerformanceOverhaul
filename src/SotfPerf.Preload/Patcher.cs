@@ -8,11 +8,12 @@ namespace SotfPerf.Preload;
 /// <summary>
 /// RedLoader patcher: runs inside il2cpp_init (Preloader.Run), i.e. before Unity initialises graphics.
 /// Redirects UnityPlayer.dll's GetProcAddress import so we see (and wrap) D3D11CreateDevice / CreateDXGIFactory* and the swapchain.
-///  - default: TRACE only (nothing Unity receives is changed)
-///  - with "SotfPerfOverhaul.bridge.on" next to this DLL: Stage-2 D3D11->D3D12 present bridge (see Bridge.cs)
-///  - with "SotfPerfOverhaul.Preload.off" next to this DLL: does nothing at all
+///  - frame_generation = "DLSSG" / "FSR" in UserData\SotfPerfOverhaul.cfg: D3D11->D3D12 present bridge + generator (see Bridge.cs)
+///  - frame_generation = "Off": no hooks at all (original rendering path)
+///  - with "SotfPerfOverhaul.Preload.off" next to this DLL (emergency switch of the setup program): does nothing at all
+///  Developer-only switches and request files exist only in SOTF_DEV builds.
 /// </summary>
-[PatcherPluginInfo("SotfPerfOverhaul.Preload", "SotF Performance Overhaul - early graphics hooks + DLSS-G bridge", "0.5.1")]
+[PatcherPluginInfo("SotfPerfOverhaul.Preload", "SotF Performance Overhaul - early graphics hooks + DLSS-G / FSR FG bridge", Version)]
 public unsafe class PreloadPatcher : BasePatcher
 {
     private static IntPtr _realGetProcAddress, _realCreateFactory, _realCreateFactory1, _realCreateFactory2, _realD3D11CreateDevice;
@@ -33,13 +34,14 @@ public unsafe class PreloadPatcher : BasePatcher
             var dir = Path.GetDirectoryName(typeof(PreloadPatcher).Assembly.Location) ?? "";
             if (File.Exists(Path.Combine(dir, "SotfPerfOverhaul.Preload.off"))) { ModeSummary = "disabled (.off)"; Native.Log("disabled by .off file"); return; }
             DecideMode(dir);
+            Caps.Init(dir);   // menu capabilities: cache + installed DLLs + HAGS (read only); no hooks
             var up = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
-            Native.Log($"Initialize v0.5.1 (public rebuild): {ModeSummary}; uptime={up:F2}s d3d11={Native.GetModuleHandleW("d3d11.dll") != IntPtr.Zero} dxgi={Native.GetModuleHandleW("dxgi.dll") != IntPtr.Zero} d3d12={Native.GetModuleHandleW("d3d12.dll") != IntPtr.Zero}");
+            Native.Log($"Initialize v{Version}: {ModeSummary}; uptime={up:F2}s d3d11={Native.GetModuleHandleW("d3d11.dll") != IntPtr.Zero} dxgi={Native.GetModuleHandleW("dxgi.dll") != IntPtr.Zero} d3d12={Native.GetModuleHandleW("d3d12.dll") != IntPtr.Zero}");
 #if SOTF_DEV
-            if (!BridgeEnabled && !File.Exists(Path.Combine(dir, "SotfPerfOverhaul.trace.on"))) return;
+            if (!BridgeEnabled && !File.Exists(Path.Combine(dir, "SotfPerfOverhaul.trace.on"))) return;   // Off: no hooks at all = original pipeline
 #else
-            if (!BridgeEnabled) return;
-#endif   // Off: no hooks at all = original pipeline
+            if (!BridgeEnabled) return;   // Off: no hooks at all = original pipeline
+#endif
             var unityPlayer = Native.GetModuleHandleW("UnityPlayer.dll");
             if (unityPlayer == IntPtr.Zero) { Native.Log("UnityPlayer.dll not loaded?!"); return; }
             delegate* unmanaged<IntPtr, IntPtr, IntPtr> hook = &GetProcAddressHook;
@@ -49,7 +51,10 @@ public unsafe class PreloadPatcher : BasePatcher
         catch (Exception e) { Native.Log("Initialize failed: " + e); }
     }
 
+    public const string Version = "0.6.0-beta.2";
     public static string ModeSummary = "not initialised";
+    /// <summary>Backend this game session started with: off | bridge | dlssg | fsr.</summary>
+    public static string StartupBackend = "off";
 
     /// <summary>
     /// Startup mode. Source of truth: &lt;Game&gt;\UserData\SotfPerfOverhaul.cfg, key frame_generation = "Off" | "DLSSG" (written by the
@@ -66,13 +71,24 @@ public unsafe class PreloadPatcher : BasePatcher
             var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(cfg), "^\\s*frame_generation\\s*=\\s*\"?(\\w+)\"?",
                 System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if (m.Success) { mode = m.Groups[1].Value.ToLowerInvariant(); source = "UserData\\SotfPerfOverhaul.cfg"; }
+            // 0.6: multiplier x2/x3/x4/... or "auto" (dynamic MFG); clamped at runtime to what the GPU officially supports
+            var mm = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(cfg), "^\\s*frame_multiplier\\s*=\\s*\"?(\\w+)\"?",
+                System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (mm.Success)
+                Fg.Multiplier = mm.Groups[1].Value.Equals("auto", StringComparison.OrdinalIgnoreCase) ? 0
+                    : int.TryParse(mm.Groups[1].Value.TrimStart('x', 'X'), out var mu) ? Math.Clamp(mu, 2, 8) : 2;
         }
 #if SOTF_DEV
+        // developer overrides (files next to the patcher) - compiled out of release builds; users choose in the game menu / cfg
         if (File.Exists(Path.Combine(dir, "SotfPerfOverhaul.bridge.on"))) { mode = "bridge"; source = ".bridge.on"; }
         if (File.Exists(Path.Combine(dir, "SotfPerfOverhaul.fg.on"))) { mode = "dlssg"; source = ".fg.on"; }
+        if (File.Exists(Path.Combine(dir, "SotfPerfOverhaul.fsr.on"))) { mode = "fsr"; source = ".fsr.on"; }
 #endif
-        BridgeEnabled = mode is "dlssg" or "bridge";
+        BridgeEnabled = mode is "dlssg" or "bridge" or "fsr";
         Bridge.UseSL = mode == "dlssg";
+        Bridge.UseFsr = mode == "fsr";   // the two frame-generation systems never run together: one backend per game start
+        Bridge.FfxDir = Path.Combine(dir, "SotfPerfOverhaul.ffx");
+        StartupBackend = mode;
         Bridge.SlDir = Path.Combine(dir, "SotfPerfOverhaul.sl");
         Bridge.SlLogDir = Path.GetFullPath(Path.Combine(Native.LogDir, "..", "sl"));
         if (BridgeEnabled)
@@ -81,16 +97,18 @@ public unsafe class PreloadPatcher : BasePatcher
             Health.Init(dir);
             if (!Health.OnStart(mode))
             {
-                BridgeEnabled = false; Bridge.UseSL = false;
+                BridgeEnabled = false; Bridge.UseSL = false; Bridge.UseFsr = false; StartupBackend = "off";
                 ModeSummary = Health.Reason + " -> original pipeline (no hooks). Re-enable: select FRAME GENERATION in the game menu.";
                 return;
             }
 #if SOTF_DEV
+            // developer test switches (files next to the patcher) - compiled out of release builds
             Bridge.NoRuntimeUnload = File.Exists(Path.Combine(dir, "SotfPerfOverhaul.nounload"));
             Fg.ReflexOff = File.Exists(Path.Combine(dir, "SotfPerfOverhaul.reflex.off"));
+            Fsr.Async = File.Exists(Path.Combine(dir, "SotfPerfOverhaul.fsr.async"));   // experimental test switch
 #endif
         }
-        ModeSummary = $"mode={mode} (from {source}), bridge={BridgeEnabled}, DLSS-G={Bridge.UseSL}";
+        ModeSummary = $"mode={mode} (from {source}), bridge={BridgeEnabled}, DLSS-G={Bridge.UseSL}, FSR FG={Bridge.UseFsr}, multiplier={(Fg.Multiplier == 0 ? "auto" : "x" + Fg.Multiplier)}";
     }
 
     // ------------------------------------------------------------------ GetProcAddress

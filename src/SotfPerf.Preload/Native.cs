@@ -1,7 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-// all [DllImport]s of this assembly are resolved from System32 only
+// Every [DllImport] of this assembly (d3dcompiler_47, wintrust, user32, ...) is resolved from System32 only: a DLL with the same name
+// dropped into the game folder is never picked up.
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace SotfPerf.Preload;
@@ -10,12 +11,14 @@ namespace SotfPerf.Preload;
 internal static unsafe class Native
 {
     [DllImport("kernel32", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandleW(string name);
+    /// <summary>Only for FULL paths of already signature-checked files (Streamline). System DLLs: <see cref="LoadSystemLibrary"/>.</summary>
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr LoadLibraryW(string name);
     [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] private static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
-    /// <summary>Loads a Windows system DLL from System32 only (never from the game folder).</summary>
+    private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x800;
+    /// <summary>Loads a Windows system DLL (e.g. d3d12.dll) from System32 only - never from the game folder or the current directory.</summary>
     public static IntPtr LoadSystemLibrary(string name)
     {
-        var h = LoadLibraryExW(name, IntPtr.Zero, 0x800 /*LOAD_LIBRARY_SEARCH_SYSTEM32*/);
+        var h = LoadLibraryExW(name, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (h == IntPtr.Zero) throw new DllNotFoundException($"{name} not found in System32 (error {Marshal.GetLastWin32Error()})");
         return h;
     }
@@ -31,14 +34,35 @@ internal static unsafe class Native
     private static readonly System.Collections.Concurrent.ConcurrentQueue<string> Pending = new();
     private static readonly AutoResetEvent Wake = new(false);
     private static Thread _writer;
-    /// <summary>Developer machine: the project's runtime folder; otherwise next to the patcher DLL (Patchers\SotfPerfOverhaul.logs).</summary>
+    /// <summary>Logs go next to the patcher DLL (Patchers\SotfPerfOverhaul.logs\preload). Developer builds (SOTF_DEV) may redirect them to
+    /// the test-runtime folder named in "SotfPerfOverhaul.devroot" next to the patcher; release builds contain no such code.</summary>
     public static string LogDir = DefaultLogDir();
 
     private static string DefaultLogDir()
     {
         var dir = Path.GetDirectoryName(typeof(Native).Assembly.Location);
-        return Path.Combine(string.IsNullOrEmpty(dir) ? "." : dir, "SotfPerfOverhaul.logs", "preload");
+        if (string.IsNullOrEmpty(dir)) dir = ".";
+#if SOTF_DEV
+        var dev = DevRoot(dir);
+        if (dev != null) return Path.Combine(dev, "runtime", "preload");
+#endif
+        return Path.Combine(dir, "SotfPerfOverhaul.logs", "preload");
     }
+
+#if SOTF_DEV
+    /// <summary>Developer builds only: the test-runtime root written by the developer's test runner (a file next to the patcher).</summary>
+    public static string DevRoot(string patcherDir)
+    {
+        try
+        {
+            var f = Path.Combine(patcherDir, "SotfPerfOverhaul.devroot");
+            if (!File.Exists(f)) return null;
+            var root = File.ReadAllText(f).Trim();
+            return root.Length > 0 && Directory.Exists(Path.Combine(root, "runtime")) ? root : null;
+        }
+        catch { return null; }
+    }
+#endif
 
     private static void Rotate()
     {

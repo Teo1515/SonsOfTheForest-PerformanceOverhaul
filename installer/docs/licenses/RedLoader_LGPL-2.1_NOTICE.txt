@@ -1,0 +1,12 @@
+RedLoader 0.8.6 - mod loader for Sons of the Forest, by ToniMacaroni
+Source code and releases: https://github.com/ToniMacaroni/RedLoader
+License: GNU Lesser General Public License, version 2.1 (LGPL-2.1)
+         https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+RedLoader is NOT included in this setup. When it is missing (and only after the user agrees), the setup downloads the official,
+unmodified release asset
+  https://github.com/ToniMacaroni/RedLoader/releases/download/0.8.6/Redloader.zip
+  (36770854 bytes, SHA-256 1429bee2fe6a5b1b82bb06a447762b09e9faf077138966fbfe65c687123fd4eb)
+and extracts it into the game folder. Files it overwrites are backed up in <game>\SotfPerfOverhaul.backup\redloader-<time>\.
+RedLoader keeps its own license; the setup never modifies it, never uninstalls it, and never replaces a different installed
+version without explicit confirmation.

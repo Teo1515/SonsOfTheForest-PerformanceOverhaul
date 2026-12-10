@@ -45,7 +45,7 @@ public static unsafe class Api
     public static bool FgEnabled => Fg.Enabled && !Fg.Broken;
     /// <summary>DLSS-G currently loaded in Streamline (false after the user switched it off at runtime).</summary>
     public static bool FgLoaded => Fg.Loaded;
-    public static string Status => Bridge.Status + (Fg.Enabled ? $" | DLSS-G {(Fg.Loaded ? (Fg.Mode == 1 ? "ON" : "off") : "unloaded")} status=0x{Fg.Status:x} presented/frame={Fg.NumFramesActuallyPresented} vram={Fg.VramEstimate / 1048576}MB{(Fg.Broken ? " BROKEN: " + Fg.LastError : "")}" : "");
+    public static string Status => Bridge.Status + (Fg.Enabled ? $" | DLSS-G {(Fg.Loaded ? (Fg.Mode == 1 ? "ON" : "off") : "unloaded")} status=0x{Fg.Status:x} presented/frame={Fg.NumFramesActuallyPresented} vram={Fg.VramEstimate / 1048576}MB{(Fg.Broken ? " BROKEN: " + Fg.LastError : "")}" : "") + (Bridge.UseFsr ? " | " + Fsr.StatusText : "");
     public static string StartupMode => PreloadPatcher.ModeSummary;
     /// <summary>The crash sentinel switched frame generation off for this session (see Health.cs).</summary>
     public static bool AutoDisabled => Health.AutoDisabled;
@@ -55,8 +55,33 @@ public static unsafe class Api
     public static IntPtr BeginFrame(uint index) { try { return Fg.BeginFrame(index); } catch { return IntPtr.Zero; } }
     public static void Marker(uint marker, IntPtr token) { try { Fg.Marker(marker, token); } catch { } }
 
-    /// <summary>User toggle while the game runs (DLSS-G on/off on the existing bridge; off also unloads DLSS-G).</summary>
-    public static void SetFgWanted(bool on) => Fg.WantOn = on;
+    /// <summary>User toggle while the game runs, applied to the backend this session started with (DLSS-G: off also unloads it;
+    /// FSR: generation off, AMD's swapchain keeps presenting). Switching between DLSS-G and FSR needs a restart.</summary>
+    public static void SetFgWanted(bool on) { Fg.WantOn = on; Fsr.WantOn = on; }
+
+    // ---- 0.6: backends, multiplier and capabilities for the in-game menu
+    /// <summary>off | bridge | dlssg | fsr — the backend this game session started with.</summary>
+    public static string Backend => PreloadPatcher.StartupBackend;
+    /// <summary>Frame generation of the running backend is usable (DLSS-G or FSR).</summary>
+    public static bool GenActive => (Fg.Enabled && !Fg.Broken) || (Fsr.Enabled && !Fsr.Broken);
+    /// <summary>Requested multiplier: 2, 3, 4 ... or 0 = dynamic. DLSS-G applies it live, clamped to numFramesToGenerateMax.</summary>
+    public static int Multiplier => Fg.Multiplier;
+    public static void SetMultiplier(int m) => Fg.Multiplier = m;
+    /// <summary>Multiplier currently applied by the running backend (0 if none).</summary>
+    public static int AppliedMultiplier => Fg.Enabled && Fg.Mode == 1 ? Fg.AppliedGenerated + 1 : Fsr.Enabled && Fsr.On ? Fsr.MaxMultiplier : 0;
+    /// <summary>Highest DLSS-G multiplier Streamline reported for this GPU (2 on RTX 40, 4+ on RTX 50); -1 = not verified yet.</summary>
+    public static int DlssgMaxMultiplier => Caps.DlssgMaxGenerated > 0 ? Caps.DlssgMaxGenerated + 1 : -1;
+    /// <summary>1 supported / 0 not supported / -1 not verified (only Streamline can verify).</summary>
+    public static int DlssgSupported => Caps.DlssgSupported;
+    public static bool DynamicMfg => Caps.DynamicMfg == 1;
+    public static bool StreamlineInstalled => Caps.SlFiles;
+    public static bool FsrInstalled => Caps.FsrFiles;
+    public static int FsrMaxMultiplier => Fsr.MaxMultiplier;
+    /// <summary>Windows hardware-accelerated GPU scheduling: 2 on, 1 off, -1 unknown (read only; DLSS-G requires it).</summary>
+    public static int Hags => Caps.Hags;
+    public static uint GpuVendorId => Caps.VendorId;
+    public static string GpuName => Caps.GpuName;
+    public static string CapsSummary => Caps.Summary;
 
     /// <summary>User selected FRAME GENERATION again after an automatic fallback: allow the bridge at the next start.</summary>
     public static void ResetHealth() { try { Health.Reset(); } catch { } }
@@ -66,7 +91,9 @@ public static unsafe class Api
     {
         lock (Bridge.Lock)
         {
+            try { FrameLog.FinishOnExit(); } catch (Exception e) { Native.Log("shutdown: framelog " + e.Message); }
             try { Fg.Shutdown(); } catch (Exception e) { Native.Log("shutdown: " + e.Message); }
+            Fsr.WantOn = false;   // FSR: generation off for the last frames; AMD's objects go away with the process
             try { Health.OnCleanQuit(); } catch { }
         }
     }

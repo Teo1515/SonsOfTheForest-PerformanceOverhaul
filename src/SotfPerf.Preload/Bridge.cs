@@ -18,7 +18,9 @@ internal static unsafe class Bridge
     public static bool Active;
     public static bool InOwnCreate;
     public static bool UseSL;                       // Stage 4: DLSS-G via Streamline on our D3D12 side
-    public static bool NoRuntimeUnload = false;             // dev switch (SotfPerfOverhaul.nounload): keep DLSS-G loaded when the user turns it off
+    public static bool UseFsr;                      // 0.6: AMD FSR frame generation on our D3D12 side (never together with UseSL)
+    public static string FfxDir = "";               // folder with AMD's signed amd_fidelityfx_*_dx12.dll
+    public static bool NoRuntimeUnload = false;            // dev switch (SotfPerfOverhaul.nounload): keep DLSS-G loaded when the user turns it off
     public static string SlDir, SlLogDir;
     public static long RealPresents;                // presents on the real (SL-owned) swapchain = frames actually sent to the display
     private static long _statReal0;
@@ -86,6 +88,7 @@ internal static unsafe class Bridge
             Com.Check(((delegate* unmanaged<IntPtr, byte*, int>)Com.Fn(adapter11, Com.DXGIAdapter_GetDesc))(adapter11, desc), "Adapter GetDesc");
             Com.Release(adapter11);
             long luid = *(long*)(desc + 296);
+            Caps.OnAdapter(new string((char*)desc), *(uint*)(desc + 256), *(uint*)(desc + 260), *(ulong*)(desc + 272), luid);
             Native.Log($"bridge: adapter '{new string((char*)desc)}' luid=0x{luid:x}");
 
             var dxgi = Native.GetModuleHandleW("dxgi.dll");
@@ -98,6 +101,7 @@ internal static unsafe class Bridge
                 createFactory2 = Sl.CreateDXGIFactory2;
                 createDevice = Sl.D3D12CreateDevice;
             }
+            else if (UseFsr) Fsr.Init(FfxDir);   // plain DXGI/D3D12 objects; AMD's swapchain replaces ours below
             var iidF4 = Com.IID_IDXGIFactory4; IntPtr f4;
             Com.Check(createFactory2(0, &iidF4, &f4), "CreateDXGIFactory2");
             _factory4 = f4;
@@ -110,8 +114,8 @@ internal static unsafe class Bridge
             _dev12 = dev12;
             if (UseSL) Fg.AfterDevice(_dev12);
 #if SOTF_DEV
-            RequestWatcher.Start();
-#endif   // developer request files are polled off the render thread
+            RequestWatcher.Start();   // developer request files are polled off the render thread (developer builds only)
+#endif
 
             var qdesc = stackalloc int[4]; // DIRECT, normal priority, no flags, node 0
             var iidQ = Com.IID_ID3D12CommandQueue; IntPtr q;
@@ -125,6 +129,7 @@ internal static unsafe class Bridge
             CreateOurSwapChain();
             _waitable = UseSL ? IntPtr.Zero : ((delegate* unmanaged<IntPtr, IntPtr>)Com.Fn(OurSwapChain, Com.SC2_GetFrameLatencyWaitableObject))(OurSwapChain);
             if (UseSL) Fg.Loaded = true;
+            if (UseFsr) { Fsr.CreateFg(_dev12, _w, _h); Caps.OnFsr(Fsr.Provider); }
 
             for (int i = 0; i < Ring; i++)
             {
@@ -162,7 +167,11 @@ internal static unsafe class Bridge
         d[0] = _w; d[1] = _h; d[2] = Fmt; d[3] = 0; d[4] = 1; d[5] = 0; d[6] = 0x20; d[7] = Ring; d[8] = 0; d[9] = 4 /*FLIP_DISCARD*/; d[10] = 0; d[11] = _ourFlags;
         IntPtr sc1;
         InOwnCreate = true;
-        try { Com.Check(((delegate* unmanaged<IntPtr, IntPtr, IntPtr, uint*, IntPtr, IntPtr, IntPtr*, int>)Com.Fn(_factory4, Com.Factory2_CreateSwapChainForHwnd))(_factory4, _queue, RealHwnd, d, IntPtr.Zero, IntPtr.Zero, &sc1), "CreateSwapChainForHwnd(D3D12)"); }
+        try
+        {
+            if (UseFsr) { sc1 = Fsr.CreateSwapChain(_factory4, _queue, RealHwnd, d); Com.AddRef(sc1); }   // AMD keeps its own reference
+            else Com.Check(((delegate* unmanaged<IntPtr, IntPtr, IntPtr, uint*, IntPtr, IntPtr, IntPtr*, int>)Com.Fn(_factory4, Com.Factory2_CreateSwapChainForHwnd))(_factory4, _queue, RealHwnd, d, IntPtr.Zero, IntPtr.Zero, &sc1), "CreateSwapChainForHwnd(D3D12)");
+        }
         finally { InOwnCreate = false; }
         Com.Check(Com.QI(sc1, Com.IID_IDXGISwapChain3, out var sc3), "QI IDXGISwapChain3");
         Com.Release(sc1);
@@ -185,6 +194,7 @@ internal static unsafe class Bridge
                 if (Sl.slGetNativeInterface(OurSwapChain, &nat) == 0 && nat != IntPtr.Zero) { _displayNative = nat; SwapHooks.Hook(nat, SwapHooks.KindDisplay); Com.Release(nat); }
                 else Native.Log("bridge: slGetNativeInterface(swapchain) failed - displayed frames are counted via GetLastPresentCount only");
             }
+            else if (UseFsr) _displayNative = OurSwapChain;   // AMD's object: frame statistics only, its vtable is never patched
             else { _displayNative = OurSwapChain; SwapHooks.Hook(OurSwapChain, SwapHooks.KindDisplay); }
         }
         catch (Exception e) { Native.Log("bridge: display hook: " + e.Message); }
@@ -360,6 +370,8 @@ internal static unsafe class Bridge
         Com.SafeRelease(ref _fenceReady11); Com.SafeRelease(ref _fenceDone11);
         Com.SafeRelease(ref _fenceReady12); Com.SafeRelease(ref _fenceDone12);
         UnhookDisplay();
+        // FSR: generation off -> frame-generation context -> swapchain context -> COM references (SDK shutdown order)
+        try { if (UseFsr) Fsr.ReleaseSwapChain(); } catch (Exception e) { Native.Log("fsr teardown: " + e.Message); }
         Com.SafeRelease(ref OurSwapChain);
         Com.SafeRelease(ref _queue);
         Com.SafeRelease(ref _dev12);
@@ -444,6 +456,12 @@ internal static unsafe class Bridge
         b[0].StateBefore = 0x800; b[0].StateAfter = 0;
         b[1].StateBefore = 0x400; b[1].StateAfter = 0;
         ((delegate* unmanaged<IntPtr, uint, D3D12_RESOURCE_BARRIER*, void>)Com.Fn(_list, Com.CL_ResourceBarrier))(_list, 2, b);
+        // --- FSR FG (0.6): configure + prepare pass (depth, motion vectors, camera of THIS frame) into the same command list
+        if (UseFsr && Fsr.Enabled)
+            Fsr.BeforeClose(_list, Consts[s],
+                SlotValid[KDepth, s] ? Shared12[KDepth, s] : IntPtr.Zero,
+                SlotValid[KMv, s] ? Shared12[KMv, s] : IntPtr.Zero,
+                SlotValid[KHudless, s] ? Shared12[KHudless, s] : IntPtr.Zero, _w, _h);
         Com.Check(((delegate* unmanaged<IntPtr, int>)Com.Fn(_list, Com.CL_Close))(_list), "CommandList Close");
         var lists = stackalloc IntPtr[1]; lists[0] = _list;
         ((delegate* unmanaged<IntPtr, uint, IntPtr*, void>)Com.Fn(_queue, Com.Q_ExecuteCommandLists))(_queue, 1, lists);
@@ -468,6 +486,7 @@ internal static unsafe class Bridge
         if ((_ourFlags & 0x800) == 0) pf = 0;
         int hr = ((delegate* unmanaged<IntPtr, uint, uint, int>)Com.Fn(OurSwapChain, Com.SC_Present))(OurSwapChain, sync, pf);
         Mark(3);
+        if (UseFsr) { try { FrameLog.SampleFsr(OurSwapChain); } catch { } }   // only while a capture runs
         if (Fg.Enabled) { try { Fg.AfterPresent(token, v); } catch (Exception e) { Fg.Fail("AfterPresent: " + e.Message); } }
         // signal AFTER Present: DLSS-G reads the tagged slot textures during Present, D3D11 must not overwrite them before
         ((delegate* unmanaged<IntPtr, IntPtr, ulong, int>)Com.Fn(_queue, Com.Q_Signal))(_queue, _fenceDone12, v);
@@ -497,7 +516,8 @@ internal static unsafe class Bridge
                 var dt = (now - _statT0) / (double)Stopwatch.Frequency;
                 var disp = RealPresents - _statReal0;
                 Native.Log($"bridge: {v} frames, {(v - _statF0) / dt:F1} engine fps, {disp / dt:F1} displayed presents/s (x{(double)disp / Math.Max(1, (double)(v - _statF0)):F2}), bridge CPU {_cpuMsAcc / (v - _statF0):F3} ms/frame [d3d11 {_sec[0] / (v - _statF0):F3}, d3d12 {_sec[1] / (v - _statF0):F3}, sl {_sec[2] / (v - _statF0):F3}, present {_sec[3] / (v - _statF0):F3}, post {_sec[4] / (v - _statF0):F3}], lastPresentCount +{pc - _statPc0} (x{(pc - _statPc0) / (double)Math.Max(1, v - _statF0):F2}), dummy hr=0x{LastDummyHr:x8}, hudless {_hudlessCount}, constants {_constCount}, fp overlay {_overlayCount}/{_overlaySkipped} skipped, max per frame: total {_cpuMax:F2} ms [d3d11 {_secMax[0]:F2}, d3d12 {_secMax[1]:F2}, sl {_secMax[2]:F2}, present {_secMax[3]:F2}, post {_secMax[4]:F2}]" +
-                    (Fg.Enabled ? $", DLSS-G {(Fg.Mode == 1 ? "ON" : "off")} status=0x{Fg.Status:x} presented/frame={Fg.NumFramesActuallyPresented}" : ""));
+                    (Fg.Enabled ? $", DLSS-G {(Fg.Mode == 1 ? "ON" : "off")} x{Fg.AppliedGenerated + 1} status=0x{Fg.Status:x} presented/frame={Fg.NumFramesActuallyPresented}" : "") +
+                    (UseFsr ? ", " + Fsr.StatusText : ""));
                 Status = $"active {_w}x{_h}, {(v - _statF0) / dt:F0} engine fps, {disp / dt:F0} displayed/s, hudless {_hudlessCount}, constants {_constCount}";
                 _hudlessCount = 0; _constCount = 0; _overlayCount = 0; _overlaySkipped = 0;
             }
@@ -647,7 +667,7 @@ void main(uint3 id : SV_DispatchThreadID)
     }
 
 #if SOTF_DEV
-    // ------------------------------------------------------------------ debug dump (D3D11 staging readback of one slot)
+    // ------------------------------------------------------------------ debug dump (D3D11 staging readback of one slot) - developer builds only
     private static readonly string DumpDir = Path.GetFullPath(Path.Combine(Native.LogDir, "..", "bridge"));
     internal static readonly string DumpRequest = Path.Combine(DumpDir, "dump.request");
 
@@ -718,6 +738,7 @@ void main(uint3 id : SV_DispatchThreadID)
             catch (Exception e) { Native.Log("fg pre-resize: " + e.Message); }
         }
         if (Fg.Enabled) { try { if (Fg.Mode != 0) Fg.SetMode(0, 0, 0, _w, _h); Fg.ClearTags(); } catch (Exception e) { Native.Log("fg resize: " + e.Message); } }
+        if (UseFsr) Fsr.BeforeResize();   // generation off + context destroyed (display size changes)
         if (OurSwapChain == IntPtr.Zero) { _w = w; _h = h; DummyWindow.Resize(DummyHwnd, (int)w, (int)h); return; }
         WaitIdle();
         ReleaseSizeResources();
@@ -727,6 +748,7 @@ void main(uint3 id : SV_DispatchThreadID)
         Native.Log($"bridge: our ResizeBuffers({w}x{h}) hr=0x{hr:x8}");
         HookDisplay();
         CreateSizeResources();
+        if (UseFsr) Fsr.AfterResize(_dev12, w, h);
         DummyWindow.Resize(DummyHwnd, (int)w, (int)h);
     }
 

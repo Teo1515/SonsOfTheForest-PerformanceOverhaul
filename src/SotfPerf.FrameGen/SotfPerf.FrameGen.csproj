@@ -12,7 +12,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>SotfPerfOverhaul.FrameGen</AssemblyName>
     <RootNamespace>SotfPerf.FrameGen</RootNamespace>
-    <Version>0.5.1</Version>
+    <Version>0.6.0</Version>
     <RL>$(GameDir)\_Redloader</RL>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>

@@ -1,5 +1,4 @@
 #if SOTF_DEV
-// developer self-test driver - compiled only into developer builds (-p:SotfDev=1)
 using RedLoader;
 using Sons.Gameplay.GameSetup;
 using Sons.Gui;
@@ -13,8 +12,9 @@ using UnityEngine.UI;
 namespace SotfPerf.FrameGen;
 
 /// <summary>
-/// DEV ONLY self-test driver (no effect unless the developer folder exists): commands in
-/// <root>\runtime\ui\request.txt (root = _Redloader\Patchers\SotfPerfOverhaul.devroot; developer builds only), one per line:
+/// DEV ONLY self-test driver - compiled only into developer builds (-p:SotfDev=1), never into releases. Active only when the developer's
+/// test runner wrote "_Redloader\Patchers\SotfPerfOverhaul.devroot" (the test-runtime root); commands in &lt;root&gt;\runtime\ui\request.txt,
+/// one per line, executed one per second:
 ///   options        - click the main-menu / pause-menu OPTIONS button
 ///   graphics       - open the GRAPHICS tab
 ///   fg_on / fg_off - set the FRAME GENERATION row (same path as a mouse selection)
@@ -32,6 +32,9 @@ internal static class DevUiTest
 {
     public static readonly string Root = ReadDevRoot();
     public static readonly string Dir = Root == null ? null : Path.Combine(Root, "runtime", "ui");
+    // developer test runs only; idle while the separate test kit (SotfPerfOverhaul.TestKit) drives the game
+    public static readonly bool Enabled = Dir != null && Directory.Exists(Dir) && !File.Exists(Path.Combine(Root, "runtime", "testkit", "active"));
+
     private static string ReadDevRoot()
     {
         try
@@ -43,8 +46,6 @@ internal static class DevUiTest
         }
         catch { return null; }
     }
-    // developer machine only; idle while the separate test kit (SotfPerfOverhaul.TestKit) drives the game
-    public static readonly bool Enabled = Dir != null && Directory.Exists(Dir) && !File.Exists(Path.Combine(Root, "runtime", "testkit", "active"));
     private static readonly string Req = Dir == null ? null : Path.Combine(Dir, "request.txt");
     private static readonly Queue<string> Pending = new();
     private static float _next;
@@ -362,6 +363,33 @@ internal static class DevUiTest
                         return $"value={dd.value} ({dd.options[dd.value].text})";
                     }
                 return "FRAME GENERATION row not found";
+            case "mul":   // mul N - select "xN" in the MULTIPLIER row (same path as a mouse selection); returns the row's texts
+            case "gen":   // gen dlss|fsr|off - select a value in the FRAME GENERATION row by its value text
+                {
+                    string rowName = cmd == "mul" ? "SotfPerfOverhaul_FrameMultiplier" : "SotfPerfOverhaul_FrameGeneration";
+                    string arg = a.Length > 1 ? a[1].ToLowerInvariant() : "";
+                    foreach (var dd in UnityEngine.Object.FindObjectsOfType<SonsDropdown>())
+                    {
+                        bool ours = false;
+                        for (var t = dd.transform; t != null; t = t.parent) if (t.name == rowName) { ours = true; break; }
+                        if (!ours) continue;
+                        int want = -1;
+                        for (int k = 0; k < dd.options.Count && want < 0; k++)
+                        {
+                            var txt = dd.options[k].text ?? "";
+                            bool hit = cmd == "mul" ? txt.StartsWith("×" + arg)
+                                : arg == "dlss" ? txt.StartsWith(FrameGenMenu.OptDlssg) : arg == "fsr" ? txt.StartsWith(FrameGenMenu.OptFsr)
+                                : !txt.StartsWith(FrameGenMenu.OptDlssg) && !txt.StartsWith(FrameGenMenu.OptFsr);
+                            if (hit) want = k;
+                        }
+                        if (want < 0) return $"value '{arg}' not in [{string.Join(" | ", Enumerable.Range(0, dd.options.Count).Select(k => dd.options[k].text))}]";
+                        dd.value = want;
+                        var row = dd.transform; while (row != null && row.name != rowName) row = row.parent;
+                        var texts = row != null ? string.Join(" | ", row.GetComponentsInChildren<TMP_Text>(true).Select(x => x.text)) : "";
+                        return $"value={dd.value} ({dd.options[dd.value].text}); row texts: {texts}";
+                    }
+                    return rowName + " not found";
+                }
             case "dumpui":
                 {
                     var sb = new System.Text.StringBuilder();

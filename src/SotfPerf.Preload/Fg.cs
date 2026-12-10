@@ -20,6 +20,11 @@ internal static unsafe class Fg
     public static bool WantOn = true;    // user setting (menu / config)
     public static bool Loaded;           // DLSS-G feature loaded in SL (false after the user turned it off at runtime: no DLSS-G overhead)
     public static int NumFramesActuallyPresented, Status, MaxFramesToGenerate;
+    /// <summary>Requested output multiplier (config frame_multiplier / menu): 2 = x2, 3 = x3 ...; 0 = dynamic (DLSS 4.5 dynamic MFG, if supported).</summary>
+    public static int Multiplier = 2;
+    public static bool DynamicSupported;          // DLSSGState::bIsDynamicMFGSupported
+    public static int AppliedGenerated;           // numFramesToGenerate currently set in SL (1 = x2)
+    private static int _appliedMode;
     public static ulong VramEstimate;
     public static int HealthyFrames;
 
@@ -61,6 +66,7 @@ internal static unsafe class Fg
         var pl = (long*)Marshal.AllocHGlobal(8); *pl = luid;
         *(IntPtr*)(ai + 32) = (IntPtr)pl; *(uint*)(ai + 40) = 8;
         r = Sl.slIsFeatureSupported(Sl.FeatureDLSS_G, ai);
+        Caps.OnDlssgSupported(r == 0);
         if (r != 0) throw new InvalidOperationException("DLSS-G not supported on this system: " + Sl.R(r));
         r = Sl.slIsFeatureSupported(Sl.FeatureReflex, ai);
         Native.Log($"fg: slInit OK (SL 2.14.16), DLSS-G supported, Reflex supported={(r == 0 ? "yes" : Sl.R(r))}");
@@ -92,6 +98,8 @@ internal static unsafe class Fg
         r = Sl.slReflexSetOptions(_reflex);
         Native.Log($"fg: device set, feature functions resolved, Reflex {(ReflexOff ? "OFF (developer test switch; PCL markers still sent)" : "low-latency")}: {Sl.R(r)}");
         Enabled = true;
+        try { PollState(); Native.Log($"fg: capabilities: numFramesToGenerateMax={MaxFramesToGenerate} (up to x{MaxFramesToGenerate + 1}), dynamic MFG={(DynamicSupported ? "yes" : "no")}; requested x{(Multiplier == 0 ? "auto" : Multiplier.ToString())}"); }
+        catch (Exception e) { Native.Log("fg: capability probe: " + e.Message); }
     }
 
     // ------------------------------------------------------------------ managed main thread (via Api)
@@ -126,6 +134,7 @@ internal static unsafe class Fg
         _validStreak = valid ? _validStreak + 1 : 0;
         int want = WantOn && _validStreak >= 3 ? 1 : 0;     // hysteresis: loading screens / missing inputs -> off immediately, on after 3 good frames
         if (want != Mode) SetMode(want, c.RenderW, c.RenderH, w, h);
+        else if (want == 1 && (FramesToGenerate() != AppliedGenerated || ModeValue() != _appliedMode)) SetMode(1, c.RenderW, c.RenderH, w, h);   // multiplier changed in the menu
         if (!valid) return IntPtr.Zero;
         _lastToken = c.Token;
 
@@ -210,8 +219,11 @@ internal static unsafe class Fg
         if (!Loaded) { Mode = 0; return; }
         var o = _options;
         new Span<byte>(o + 32, Sl.SzDLSSGOptions - 32).Clear();
-        *(uint*)(o + 32) = (uint)mode;        // DLSSGMode
-        *(uint*)(o + 36) = 1;                 // numFramesToGenerate (RTX 40: 2x)
+        if (mode == 1 && MaxFramesToGenerate == 0) { try { PollState(); } catch { } }
+        int gen = mode == 1 ? FramesToGenerate() : 1;
+        int mv = mode == 1 ? ModeValue() : 0;
+        *(uint*)(o + 32) = (uint)mv;          // DLSSGMode: 0 off, 1 on, 3 dynamic (only if SL reports support)
+        *(uint*)(o + 36) = (uint)gen;         // numFramesToGenerate: 1 = x2 ... never above DLSSGState::numFramesToGenerateMax
         *(uint*)(o + 40) = 0;                 // flags
         *(uint*)(o + 56) = (uint)Math.Max(rw, 0); *(uint*)(o + 60) = (uint)Math.Max(rh, 0);   // mvecDepth size
         *(uint*)(o + 64) = w; *(uint*)(o + 68) = h;                                           // color size
@@ -219,8 +231,8 @@ internal static unsafe class Fg
         o[104] = 2;                           // bReserved15 = eInvalid
         o[112] = 0;                           // enableUserInterfaceRecomposition = eFalse
         int r = Sl.slDLSSGSetOptions(_viewport, o);
-        Native.Log($"fg: DLSS-G mode {(mode == 1 ? "ON" : "off")} (render {rw}x{rh}, out {w}x{h}) -> {Sl.R(r)}");
-        if (r == 0) Mode = mode;
+        Native.Log($"fg: DLSS-G mode {(mode == 1 ? (mv == 3 ? "DYNAMIC" : "ON") : "off")} x{gen + 1} (requested x{(Multiplier == 0 ? "auto" : Multiplier.ToString())}, supported up to x{Math.Max(1, MaxFramesToGenerate) + 1}) (render {rw}x{rh}, out {w}x{h}) -> {Sl.R(r)}");
+        if (r == 0) { Mode = mode; AppliedGenerated = gen; _appliedMode = mv; }
         else if (mode == 1) Fail("slDLSSGSetOptions " + Sl.R(r));
     }
 
@@ -233,8 +245,20 @@ internal static unsafe class Fg
         Status = *(int*)(_state + 40);
         NumFramesActuallyPresented = *(int*)(_state + 48);
         MaxFramesToGenerate = *(int*)(_state + 52);
+        DynamicSupported = _state[80] == 1;   // sl::Boolean eTrue
+        if (MaxFramesToGenerate > 0) Caps.OnDlssg(MaxFramesToGenerate, DynamicSupported);
         if (Status != 0 && _logCount++ < 20) Native.Log($"fg: DLSS-G status 0x{Status:x} (1=res too low, 2=Reflex not detected, 4=HDR fmt, 8=constants invalid, 16=GetCurrentBackBufferIndex not called)");
     }
+
+    /// <summary>numFramesToGenerate for the requested multiplier, clamped to what Streamline reports for this GPU (x2 on RTX 40).</summary>
+    public static int FramesToGenerate()
+    {
+        int max = Math.Max(1, MaxFramesToGenerate);
+        int want = Multiplier <= 0 ? max : Multiplier - 1;   // dynamic: SL chooses up to the maximum
+        return Math.Clamp(want, 1, max);
+    }
+
+    private static int ModeValue() => Multiplier == 0 && DynamicSupported ? 3 : 1;
 
     public static void Fail(string why)
     {
@@ -245,7 +269,7 @@ internal static unsafe class Fg
     }
 
     /// <summary>Test switch (file SotfPerfOverhaul.reflex.off): Reflex low-latency mode off, markers stay (comparison runs only).</summary>
-    public static bool ReflexOff;
+    public static bool ReflexOff = false;   // developer builds only (SOTF_DEV test switch)
 
     public static void Shutdown()
     {

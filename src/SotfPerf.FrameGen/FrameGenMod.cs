@@ -98,8 +98,29 @@ public class FrameGenMod : SonsMod, IOnUpdateReceiver
             FrameGenMenu.FgEnabled = _fgEnabled;
             FrameGenMenu.AutoDisabled = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), api.GetProperty("AutoDisabled")!.GetGetMethod()!);
             FrameGenMenu.ResetHealth = (Action)Delegate.CreateDelegate(typeof(Action), api.GetMethod("ResetHealth")!);
+            // 0.6 (optional: an older patcher simply offers fewer options)
+            T Get<T>(string name) where T : Delegate
+            {
+                var g = api.GetProperty(name)?.GetGetMethod();
+                return g == null ? null : (T)Delegate.CreateDelegate(typeof(T), g);
+            }
+            FrameGenMenu.Backend = Get<Func<string>>("Backend");
+            FrameGenMenu.GenActive = Get<Func<bool>>("GenActive") ?? _fgEnabled;
+            FrameGenMenu.DlssgMaxMultiplier = Get<Func<int>>("DlssgMaxMultiplier");
+            FrameGenMenu.DlssgSupported = Get<Func<int>>("DlssgSupported");
+            FrameGenMenu.FsrMaxMultiplier = Get<Func<int>>("FsrMaxMultiplier");
+            FrameGenMenu.Hags = Get<Func<int>>("Hags");
+            FrameGenMenu.DynamicMfg = Get<Func<bool>>("DynamicMfg");
+            FrameGenMenu.StreamlineInstalled = Get<Func<bool>>("StreamlineInstalled");
+            FrameGenMenu.FsrInstalled = Get<Func<bool>>("FsrInstalled") ?? (() => false);
+            FrameGenMenu.GpuVendorId = Get<Func<uint>>("GpuVendorId");
+            FrameGenMenu.GpuName = Get<Func<string>>("GpuName");
+            var setMul = api.GetMethod("SetMultiplier");
+            if (setMul != null) FrameGenMenu.SetMultiplier = (Action<int>)Delegate.CreateDelegate(typeof(Action<int>), setMul);
             FrameGenMenu.InstallHook(HarmonyInstance);
             RLog.Msg($"{Tag} startup mode: {FrameGenMenu.StartupMode}");
+            var caps = api.GetProperty("CapsSummary")?.GetValue(null);
+            if (caps != null) RLog.Msg($"{Tag} capabilities: {caps}");
             // Il2CppInterop resolves nested IL2CPP types without the declaring type's namespace ("CustomPass+Version, <asm>"):
             // register every nested type of CustomPass under that name so the base vtable can be mapped.
             foreach (var nt in typeof(CustomPass).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
@@ -282,7 +303,7 @@ public class FrameGenMod : SonsMod, IOnUpdateReceiver
         if (_bridgeActive != null) FrameGenMenu.Tick();   // Options > Graphics > FRAME GENERATION (also when FG is off; event-driven since 0.5.1)
         Sec(1);
 #if SOTF_DEV
-        if (DevUiTest.Enabled) { DevUiTest.Tick(); DevUiTest.SpinTick(); }   // developer self-test only (folder checked once at start)
+        if (DevUiTest.Enabled) { DevUiTest.Tick(); DevUiTest.SpinTick(); }   // developer self-test only (developer builds)
 #endif
         Sec(2);
         if (_volume == null) return;

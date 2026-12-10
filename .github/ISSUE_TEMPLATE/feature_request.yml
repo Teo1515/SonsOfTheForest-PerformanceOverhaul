@@ -1,0 +1,32 @@
+name: Feature request / Предложение
+description: Suggest an improvement / Предложить улучшение
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Please check the README FAQ and docs/KNOWN_LIMITATIONS.md first — some things are impossible for technical or
+        licensing reasons (e.g. real x3/x4 frame generation on RTX 40 / AMD / Intel, exclusive fullscreen, HDR).
+        Спасибо за идею! Сначала посмотрите FAQ и docs/KNOWN_LIMITATIONS.md — часть вещей невозможна по техническим или лицензионным причинам.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve? / Какую проблему это решит?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your suggestion / Ваше предложение
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Your GPU (if relevant) / Ваша видеокарта (если важно)
+      placeholder: "Radeon RX 7800 XT"
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered / Какие альтернативы рассматривали

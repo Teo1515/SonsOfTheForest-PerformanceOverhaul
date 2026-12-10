@@ -1,0 +1,64 @@
+name: Bug report / Ошибка
+description: Something does not work as described / Что-то работает не так, как описано
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing the beta! Please read docs/BUG_REPORTS.md first. **Security problems: do not post here — see SECURITY.md.**
+        Спасибо за тест беты! Сначала прочитайте docs/BUG_REPORTS.md. **Уязвимости сюда не пишите — см. SECURITY.md.**
+        Remove your Windows user name from log paths / уберите имя пользователя Windows из путей в журналах.
+  - type: input
+    id: version
+    attributes:
+      label: Mod version / Версия мода
+      placeholder: 0.6.0 Beta (0.6.0-beta.1)
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Frame generation / Генерация кадров
+      options: ["NVIDIA DLSS", "AMD FSR", "Off / Выкл.", "Setup program problem / проблема установщика"]
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU, driver, Windows / Видеокарта, драйвер, Windows
+      placeholder: "GeForce RTX 4070, driver 610.88, Windows 11 24H2, HAGS on"
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Resolution, window mode, game upscaler, multiplier / Разрешение, режим окна, апскейлер игры, множитель
+      placeholder: "2560x1440, fullscreen, DLSS Quality, x2"
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods / Другие моды
+      placeholder: "RedLoader 0.8.6, ..."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? Steps to reproduce / Что произошло? Как воспроизвести
+      description: Expected vs. actual, how often / Ожидалось и получилось, как часто
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Журналы
+      description: |
+        Attach a zip with `_Redloader\Latest.log`, the newest `_Redloader\Patchers\SotfPerfOverhaul.logs\preload\preload_*.log`
+        and `UserData\SotfPerfOverhaul.cfg` (drag & drop). / Приложите zip с этими файлами.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Проверки
+      options:
+        - label: I read KNOWN_LIMITATIONS and the FAQ / Я прочитал(а) KNOWN_LIMITATIONS и FAQ
+          required: true
+        - label: For NVIDIA DLSS the game window was active (clicked) / Для DLSS окно игры было активным

@@ -1,0 +1,28 @@
+Sons of the Forest Performance Overhaul 0.6.0 Beta (author: TEO) - licenses and third-party components
+
+The mod's own code: MIT license (SotfPerfOverhaul_LICENSE_MIT.txt). It covers only the author's own code, not the components below.
+
+NVIDIA Streamline 2.14.16 - NVIDIA DLSS Frame Generation, NVIDIA Reflex, PCL
+- This product uses NVIDIA DLSS Frame Generation and NVIDIA Reflex. NVIDIA, GeForce, RTX, DLSS and Reflex are trademarks and/or
+  registered trademarks of NVIDIA Corporation in the U.S. and other countries.
+- The NVIDIA runtime files are NOT part of this setup. Only when you choose NVIDIA DLSS and accept NVIDIA's license terms, the setup
+  downloads them from NVIDIA's official release github.com/NVIDIA-RTX/Streamline (v2.14.16) and installs each DLL only after its
+  pinned SHA-256 and a valid "NVIDIA Corporation" signature were checked (the mod checks the signature again before loading it).
+- Licenses: sl.*.dll - Streamline SDK, MIT (Streamline_SDK_license_MIT.txt); nvngx_dlssg.dll (DLSS Frame Generation) - NVIDIA RTX SDKs
+  License (NVIDIA_RTX_SDKs_LICENSE.txt); NVIDIA Reflex - NVIDIA Reflex SDK License (NVIDIA_Reflex_SDK_LICENSE.txt).
+- DLSS is used only on NVIDIA GeForce RTX GPUs; NVIDIA's technical limits are respected (no GPU spoofing, the frame multiplier is the one
+  reported by the driver).
+
+AMD FSR SDK 2.4.0 - AMD FSR Frame Generation
+- amd_fidelityfx_loader_dx12.dll and amd_fidelityfx_framegeneration_dx12.dll are included unmodified (AMD-signed binaries from
+  Kits\FidelityFX\signedbin). The SDK license (AMD_FSR_SDK_license.md) lists these signed DLLs under the MIT license
+  (Copyright (c) Advanced Micro Devices, Inc.); AMD's third-party notice: AMD_FSR_SDK_3rdpartynotice.md. The setup and the mod check
+  their pinned SHA-256 and the AMD signature.
+
+RedLoader 0.8.6 (mod loader, required): LGPL-2.1, not part of this setup - see RedLoader_LGPL-2.1_NOTICE.txt.
+
+The setup program itself is a self-contained .NET application (.NET runtime and Windows Forms: MIT license, Copyright (c) .NET
+Foundation and Contributors).
+
+AMD, Radeon, FidelityFX and FSR are trademarks of Advanced Micro Devices, Inc. Sons of the Forest is a trademark of Endnight Games.
+This is an unofficial fan-made mod, not affiliated with or endorsed by Endnight Games, NVIDIA or AMD.

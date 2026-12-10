@@ -1,0 +1,7 @@
+bin/
+obj/
+publish/
+# self-test sandboxes (fake game layouts, may contain copies of third-party DLLs)
+test_sandbox/
+# staged mod binaries (built separately; copied next to the EXE at publish time)
+payload/

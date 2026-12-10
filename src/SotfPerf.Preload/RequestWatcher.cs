@@ -1,5 +1,5 @@
 #if SOTF_DEV
-// developer request files - compiled only into developer builds (-p:SotfDev=1)
+// Developer measurement tool (frame statistics capture / request files): compiled ONLY into developer builds (-p:SotfDev=1).
 using System.Text.Json;
 
 namespace SotfPerf.Preload;
