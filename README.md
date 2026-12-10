@@ -19,9 +19,9 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/download/v0.6.0-beta.2/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.2.zip"><img src="docs/assets/download_en.svg" width="420" alt="DOWNLOAD v0.6.0 Beta (ZIP)"></a>
+  <a href="../../releases/download/v0.6.0-beta.3/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.3.zip"><img src="docs/assets/download_en.svg" width="420" alt="DOWNLOAD v0.6.0 Beta (ZIP)"></a>
   &nbsp;
-  <a href="../../releases/tag/v0.6.0-beta.2"><img src="docs/assets/release_en.svg" width="420" alt="All files of the release"></a>
+  <a href="../../releases/tag/v0.6.0-beta.3"><img src="docs/assets/release_en.svg" width="420" alt="All files of the release"></a>
 </p>
 
 <h4 align="center">
@@ -70,11 +70,11 @@ Streamline (DLSS-G) or AMD FSR insert the generated frames. The FPS counter is n
 For NVIDIA DLSS: GeForce RTX 40/50, a current NVIDIA driver and *Hardware-accelerated GPU scheduling* turned on
 (*Settings → System → Display → Graphics*). For AMD FSR: any graphics card with DirectX 12.
 
-1. **Download** [`SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.2.zip`](../../releases/download/v0.6.0-beta.2/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.2.zip) and extract it anywhere.
+1. **Download** [`SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.3.zip`](../../releases/download/v0.6.0-beta.3/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.3.zip) and extract it anywhere.
 2. **Close the game** and run **`SonsOfTheForestPerformanceOverhaul_Setup.exe`** (no administrator rights needed).
    If Windows shows *“Windows protected your PC”*, click **More info → Run anyway** — the beta is not code-signed.
    You can compare the file with `SHA256SUMS.txt`.
-3. The setup program **finds the game in Steam** by itself. If it does not, click **Browse…** and pick the game folder
+3. The setup program **finds the game in Steam** by itself. If it does not, click **Change…** in the *Ready check* panel and pick the game folder
    (the one with `SonsOfTheForest.exe`).
 4. **RedLoader** (the mod loader) is checked. If it is missing, the setup program offers to install the official
    RedLoader 0.8.6 release (LGPL-2.1, SHA-256 checked).
@@ -86,8 +86,21 @@ For NVIDIA DLSS: GeForce RTX 40/50, a current NVIDIA driver and *Hardware-accele
 7. **Start the game through Steam as usual.** The first start after installing RedLoader takes longer (it prepares the game once).
 
 <p align="center">
-  <img src="release_assets/screenshots/installer_en_rtx4090.png" width="640" alt="Setup program">
+  <img src="release_assets/screenshots/installer_en_rtx4090.png" width="760" alt="Setup program: update to 0.6.0-beta.3 on an RTX 4090">
 </p>
+
+<details>
+<summary><b>More screens of the setup program</b></summary>
+<p align="center">
+  <img src="release_assets/screenshots/installer_en_progress.png" width="49%" alt="Update in progress: the progress is inside the main button">
+  <img src="release_assets/screenshots/installer_en_done.png" width="49%" alt="Installed: the main button starts the game through Steam">
+  <img src="release_assets/screenshots/installer_en_amd_gpu.png" width="49%" alt="AMD graphics card: NVIDIA DLSS locked with the reason, AMD FSR available">
+  <img src="release_assets/screenshots/installer_en_redloader_missing.png" width="49%" alt="RedLoader missing: it is installed first">
+  <img src="release_assets/screenshots/installer_en_details.png" width="49%" alt="Details: components and log">
+  <img src="release_assets/screenshots/installer_en_offline.png" width="49%" alt="No internet: AMD FSR installed, NVIDIA Streamline can be added later">
+</p>
+<p align="center"><sub>On your PC the top of the window shows the game's artwork from your own Steam library; these images use the setup's own cover.</sub></p>
+</details>
 
 <details>
 <summary><b>Silent installation (command line)</b></summary>
@@ -172,6 +185,8 @@ Release build check — **0.6.0-beta.2**, installed by the setup program, window
 NVIDIA DLSS 94.4 → **188.8** (×2.00) · AMD FSR 93.2 → **186.4** (×2.00); camera turning: Off 77.8 · DLSS 78.8 → 157.6 · FSR 77.9 → 155.8.
 Displayed FPS = engine FPS × the measured present ratio (exactly 2.00). In this CPU-limited scene frame generation costs no engine
 frames. NVIDIA Reflex latency: 13.1 ms (measured on 0.6.0-beta.1, identical rendering code).
+**0.6.0-beta.3** (new setup, same Frame Generation code) re-checked: NVIDIA DLSS 95.3 → **190.6** (×2.00), camera turning 79.3 → 158.6;
+AMD FSR ×2.00.
 
 <details>
 <summary><b>Micro-stutter fix (0.5.1)</b></summary>
@@ -183,7 +198,7 @@ frames. NVIDIA Reflex latency: 13.1 ms (measured on 0.6.0-beta.1, identical rend
 </p>
 </details>
 
-All numbers and the measuring method: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) · full test report of this release: [docs/TEST_REPORT_0.6.0-beta.2.md](docs/TEST_REPORT_0.6.0-beta.2.md).
+All numbers and the measuring method: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) · full test report of this release: [docs/TEST_REPORT_0.6.0-beta.3.md](docs/TEST_REPORT_0.6.0-beta.3.md) (previous: [beta.2](docs/TEST_REPORT_0.6.0-beta.2.md)).
 
 ---
 
@@ -252,7 +267,7 @@ Your graphics card or system cannot run that technology/multiplier; the row titl
 <details>
 <summary><b>The setup program could not download NVIDIA Streamline (no internet / GitHub blocked).</b></summary>
 
-AMD FSR still installs and works. Run **Repair** later with internet, or click *Use a local Streamline SDK* and pick the official
+AMD FSR still installs and works. Run **Repair** later with internet, or open **Details → Use a downloaded Streamline SDK…** and pick the official
 `streamline-sdk-v2.14.16.zip` from github.com/NVIDIA-RTX/Streamline.
 </details>
 

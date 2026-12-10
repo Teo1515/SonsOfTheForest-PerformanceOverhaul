@@ -41,7 +41,7 @@ dotnet build src/SotfPerf.FrameGen/SotfPerf.FrameGen.csproj -c Release -p:GameDi
 script), publishes the single EXE and writes `SHA256SUMS.txt` and screenshots:
 
 ```
-powershell -ExecutionPolicy Bypass -File installer\make_package.ps1 -Version 0.6.0-beta.2
+powershell -ExecutionPolicy Bypass -File installer\make_package.ps1 -Version 0.6.0-beta.3
 ```
 
 Inputs it expects (update the pins after you rebuild the mod — your build will have different hashes):

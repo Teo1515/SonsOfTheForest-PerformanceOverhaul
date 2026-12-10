@@ -25,7 +25,7 @@ T = {
         st_title='Frame-time spikes per minute — lower is better',
         st_sub='NVIDIA DLSS FG, 180 s · the 0.5.0 once-per-second stutter is gone in 0.5.1',
         st_modes=['0.5.0', '0.5.1 and newer', 'Game without the mod'],
-        dl='DOWNLOAD', dl_sub='v0.6.0 Beta 2 · Windows 10/11 · ZIP 65 MB',
+        dl='DOWNLOAD', dl_sub='v0.6.0 Beta 3 · Windows 10/11 · ZIP 65 MB',
         rel='All files of the release', rel_sub='EXE · SHA256SUMS · docs · screenshots'),
     'ru': dict(
         fps_title='Кадров в секунду — больше лучше',
@@ -37,7 +37,7 @@ T = {
         st_title='Скачков времени кадра в минуту — меньше лучше',
         st_sub='NVIDIA DLSS FG, 180 с · микрофриз раз в секунду из 0.5.0 исправлен в 0.5.1',
         st_modes=['0.5.0', '0.5.1 и новее', 'Игра без мода'],
-        dl='СКАЧАТЬ', dl_sub='v0.6.0 Beta 2 · Windows 10/11 · ZIP 65 МБ',
+        dl='СКАЧАТЬ', dl_sub='v0.6.0 Beta 3 · Windows 10/11 · ZIP 65 МБ',
         rel='Все файлы релиза', rel_sub='EXE · SHA256SUMS · документы · скриншоты'),
 }
 

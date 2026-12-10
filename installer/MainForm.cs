@@ -5,37 +5,58 @@ using SotfPerfInstaller.Ui;
 namespace SotfPerfInstaller;
 
 /// <summary>
-/// The setup window (code-only WinForms, owner-drawn dark theme, RU/EN). All work is done by Core (<see cref="ModInstaller"/>,
-/// <see cref="RedLoaderSetup"/>, <see cref="Downloads"/>, <see cref="Gpu"/>); this class only shows state and starts operations.
+/// The setup window, design «Showcase» (code-only WinForms, owner-drawn, RU/EN): the game's key art as the cover with one main
+/// action, the frame-generation modes as large words, a ready check, quiet maintenance actions in the footer, and a details view
+/// (components + log). All work is done by Core (<see cref="ModInstaller"/>, <see cref="RedLoaderSetup"/>, <see cref="Downloads"/>,
+/// <see cref="Gpu"/>); this class only shows state and starts operations.
 /// </summary>
 internal sealed class MainForm : Form
 {
     private readonly SetupContext _ctx;
-    private readonly Banner _banner = new();
-    private readonly FlatButton _lang = new("EN", ButtonKind.Secondary);
-    private readonly Card _cGame = new(), _cGpu = new(), _cFg = new(), _cComp = new();
-    private readonly InputBox _path = new();
-    private readonly FlatButton _browse = new(""), _detect = new(""), _rlInstall = new("", ButtonKind.Primary);
-    private readonly StatusLine _sGame = new(), _sRl = new(), _sInst = new();
-    private readonly StatusLine[] _sAdapters = { new(Dot.Info), new(Dot.Info), new(Dot.Info) };
-    private readonly StatusLine _sHags = new(), _sDlss = new(), _sFsr = new(), _sGpuNote = new(Dot.None, 8.5f) { TextColor = Theme.Dim };
-    private readonly OptionTile _tOff = new() { Accent = Theme.Dim }, _tDlss = new() { Accent = Theme.Green }, _tFsr = new() { Accent = Theme.Red };
-    private readonly StatusLine _lMul = new(Dot.None, 9f) { TextColor = Theme.Dim }, _fgNote = new(Dot.None, 8.5f) { TextColor = Theme.Dim };
-    private readonly FlatButton[] _mulButtons = ModConfig.Multipliers.Select(m => new FlatButton(m == "auto" ? "auto" : "x" + m, ButtonKind.Segment) { Tag = m }).ToArray();
-    private readonly FlatButton _apply = new("", ButtonKind.Secondary);
-    private readonly StatusLine _sVersion = new(), _sFiles = new(), _sSl = new(), _sFsrDlls = new(), _sEmerg = new();
-    private readonly FlatButton _slPick = new("", ButtonKind.Ghost);
-    private readonly FlatButton _primary = new("", ButtonKind.Primary), _repair = new(""), _uninstall = new(""), _rollback = new(""), _emergency = new("");
-    private readonly FlatButton _readme = new("README", ButtonKind.Ghost), _licenses = new("", ButtonKind.Ghost);
-    private readonly ThinProgress _progress = new();
-    private readonly LogView _log = new();
-    private readonly ToolTip _tip = new() { InitialDelay = 300 };
-    private readonly System.Windows.Forms.Timer _debounce = new() { Interval = 350 };
 
+    // cover
+    private readonly Hero _hero = new();
+    private readonly FlatButton _primary = new("", ButtonKind.Primary), _second = new("", ButtonKind.Ghost);
+    private readonly SegBox _langBox = new() { Fill = Color.FromArgb(200, 12, 17, 22), SegmentWidth = 64 };
+    private readonly FlatButton _langRu = new("Русский", ButtonKind.Segment, 9f), _langEn = new("English", ButtonKind.Segment, 9f);
+    private readonly StatusLine _note = new(Dot.None, 10f) { Wrap = true };
+    private readonly FlatButton _noteLink = new("", ButtonKind.Link, 9.5f);
+
+    // modes
+    private readonly ModeTab _tOff = new(), _tDlss = new(), _tFsr = new();
+    private readonly StatusLine _lMul = new(Dot.None, 9.5f) { TextColor = Theme.Muted, Wrap = false };
+    private readonly SegBox _mulBox = new();
+    private readonly FlatButton[] _mulButtons = ModConfig.Multipliers.Select(m => new FlatButton(m == "auto" ? "" : "×" + m, ButtonKind.Segment) { Tag = m }).ToArray();
+    private readonly FlatButton _apply = new("", ButtonKind.Secondary, 9.5f);
+    private readonly StatusLine _fgNote = new(Dot.None, 9f) { TextColor = Theme.Muted };
+
+    // ready check
+    private readonly StatusLine _readyTitle = new(Dot.None, 12f, Theme.Face.Head) { Wrap = false };
+    private readonly StatusLine _rGame = new(Dot.Ok), _rRl = new(Dot.Ok), _rGpu = new(Dot.Ok), _rHags = new(Dot.Ok), _rFiles = new(Dot.Ok);
+    private readonly FlatButton _detect = new("", ButtonKind.Link, 9f), _browse = new("", ButtonKind.Link, 9f),
+                                _rlInstall = new("", ButtonKind.Link, 9f);
+
+    // footer
+    private readonly FlatButton _repair = new("", ButtonKind.Ghost) { Glyph = Theme.Glyph.Repair }, _emergency = new("", ButtonKind.Ghost) { Glyph = Theme.Glyph.Power },
+                                _rollback = new("", ButtonKind.Ghost) { Glyph = Theme.Glyph.Undo }, _uninstall = new("", ButtonKind.Ghost) { Glyph = Theme.Glyph.Delete },
+                                _details = new("", ButtonKind.Ghost) { Glyph = Theme.Glyph.Log }, _readme = new("", ButtonKind.Ghost), _licenses = new("", ButtonKind.Ghost);
+
+    // details view: components + log
+    private readonly StatusLine _compTitle = new(Dot.None, 12f, Theme.Face.Head) { Wrap = false }, _logTitle = new(Dot.None, 12f, Theme.Face.Head) { Wrap = false };
+    private readonly StatusLine _sVersion = new(Dot.Info, 9f), _sFiles = new(Dot.Ok, 9f), _sSl = new(Dot.Info, 9f), _sFsrDlls = new(Dot.Ok, 9f), _sEmerg = new(Dot.Ok, 9f);
+    private readonly FlatButton _slPick = new("", ButtonKind.Link, 9f);
+    private readonly LogView _log = new();
+
+    private readonly ToolTip _tip = new() { InitialDelay = 300, AutoPopDelay = 20000 };
+
+    private enum Main { Install, Play, Enable }
+    private Main _main;
     private string _fg = "Off", _mul = "2";
-    private bool _touched, _busy;
+    private bool _touched, _busy, _showDetails;
     private string? _slSource;
     private Txt? _slFailure;
+    private (Dot Dot, string Title, string Sub)? _result;
+    private string _busyWhat = "";
     private readonly List<GpuAdapter> _gpus;
     private readonly int _hags;
     private readonly TechState _dlss, _fsr;
@@ -43,18 +64,13 @@ internal sealed class MainForm : Form
     private InstalledInfo _info = new(null, "none", null, false);
     private ModInstaller.VerifyReport? _verify;
 
-    private (string Real, string Shown)? _alias;
+    private string _gameDir = "";
     private readonly List<(string From, string To)> _display = new();
-    internal string GameDir
-    {
-        get { var t = _path.Box.Text.Trim(); return _alias is { } a && t == a.Shown ? a.Real : t; }
-        set => _path.Box.Text = _alias is { } a && value == a.Real ? a.Shown : value;
-    }
+    internal string GameDir { get => _gameDir.Trim(); set => _gameDir = value ?? ""; }
 
     /// <summary>Screenshot mode: shows <paramref name="shown"/> instead of the real (temp) game path and rewrites test URLs.</summary>
     internal void SetDisplayAlias(string real, string shown, params (string From, string To)[] more)
     {
-        _alias = (real, shown);
         _display.Clear(); _display.Add((real, shown)); _display.AddRange(more);
     }
 
@@ -64,41 +80,70 @@ internal sealed class MainForm : Form
     public MainForm(SetupContext ctx, string? gameDir = null, bool autoDetect = true)
     {
         _ctx = ctx;
-        Text = "Sons of the Forest Performance Overhaul — Setup 0.6.0 Beta";
-        BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Ui(9.5f);
+        BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Make(Theme.Face.Ui, 9.75f, Theme.DpiOf(this));
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(S(1120), S(820)); MinimumSize = SizeFromClientSize(new Size(S(1000), S(760)));
+        FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;   // a composed screen: stretching it only adds empty space
+        ClientSize = new Size(S(1040), S(620));
         DoubleBuffered = true;
         using (var ico = typeof(MainForm).Assembly.GetManifestResourceStream("asset\\app.ico")) if (ico != null) Icon = new Icon(ico);
 
         _gpus = Gpu.Adapters(); _hags = Gpu.Hags();
         (_dlss, _fsr) = Gpu.Evaluate(_gpus, _hags);
 
-        Controls.AddRange(new Control[] { _banner, _cGame, _cGpu, _cFg, _cComp, _primary, _repair, _uninstall, _rollback, _emergency, _readme, _licenses, _progress, _log });
-        _banner.Controls.Add(_lang);
-        _cGame.Controls.AddRange(new Control[] { _path, _browse, _detect, _sGame, _sRl, _rlInstall, _sInst });
-        _cGpu.Controls.AddRange(_sAdapters); _cGpu.Controls.AddRange(new Control[] { _sHags, _sDlss, _sFsr, _sGpuNote });
-        _cFg.Controls.AddRange(new Control[] { _tOff, _tDlss, _tFsr, _lMul, _apply, _fgNote }); _cFg.Controls.AddRange(_mulButtons);
-        _cComp.Controls.AddRange(new Control[] { _sVersion, _sFiles, _sSl, _slPick, _sFsrDlls, _sEmerg });
+        _langBox.Add(_langRu, _langEn);
+        _hero.Controls.AddRange(new Control[] { _primary, _second, _note, _noteLink, _langBox });
+        _mulBox.Add(_mulButtons);
+        Controls.AddRange(new Control[]
+        {
+            _hero, _tOff, _tDlss, _tFsr, _lMul, _mulBox, _apply, _fgNote,
+            _readyTitle, _rGame, _detect, _browse, _rRl, _rlInstall, _rGpu, _rHags, _rFiles,
+            _compTitle, _sVersion, _sFiles, _sSl, _slPick, _sFsrDlls, _sEmerg, _logTitle, _log,
+            _repair, _emergency, _rollback, _uninstall, _details, _readme, _licenses,
+        });
+        foreach (var link in new Control[] { _detect, _browse, _rlInstall, _slPick }) link.BringToFront();
+        // keyboard order follows the reading order: cover action, modes, multiplier, ready check, footer
+        int tab = 0;
+        foreach (var c in new Control[] { _primary, _second, _noteLink, _tOff, _tDlss, _tFsr }) c.TabIndex = tab++;
+        foreach (var b in _mulButtons) b.TabIndex = tab++;
+        foreach (var c in new Control[] { _apply, _detect, _browse, _rlInstall, _slPick, _repair, _emergency, _rollback, _uninstall, _details, _readme, _licenses, _langRu, _langEn }) c.TabIndex = tab++;
+        AcceptButton = _primary;
 
-        _lang.Click += (_, _) => { L.Ru = !L.Ru; ApplyTexts(); };
+        _langRu.Click += (_, _) => { L.Ru = true; ApplyTexts(false); };
+        _langEn.Click += (_, _) => { L.Ru = false; ApplyTexts(false); };
         _browse.Click += (_, _) => Browse();
         _detect.Click += (_, _) => Detect(true);
-        _path.Box.TextChanged += (_, _) => { _debounce.Stop(); _debounce.Start(); };
-        _debounce.Tick += (_, _) => { _debounce.Stop(); RefreshState(); };
         _tOff.Chosen += (_, _) => Choose("Off");
         _tDlss.Chosen += (_, _) => Choose("DLSSG");
         _tFsr.Chosen += (_, _) => Choose("FSR");
-        foreach (var b in _mulButtons) b.Click += (_, _) => { if (!b.Enabled) return; _mul = (string)b.Tag!; _touched = true; RefreshState(); };
-        _apply.Click += (_, _) => { var d = GameDir; var f = _fg; var m = _mul; Run(L.T("Сохранение настроек", "Saving settings"), i => { i.SaveSettings(d, f, m); _touched = false; }); };
+        foreach (var b in _mulButtons) b.Click += (_, _) => { if (!b.Enabled) return; _mul = (string)b.Tag!; _touched = true; _result = null; RefreshView(); };
+        _apply.Click += (_, _) =>
+        {
+            var d = GameDir; var f = _fg; var m = _mul;
+            Run(L.T("Сохранение настроек", "Saving settings"), i =>
+            {
+                i.SaveSettings(d, f, m); _touched = false;
+                _result = (Dot.Ok, L.T("Настройки сохранены", "Settings saved"), L.T($"Генерация кадров: {FgName(f)}, множитель {MulName(m)}", $"Frame generation: {FgName(f)}, multiplier {MulName(m)}"));
+            });
+        };
         _rlInstall.Click += (_, _) => InstallRedLoaderOnly();
         _slPick.Click += (_, _) => PickStreamline();
-        _primary.Click += (_, _) => Install(Variant.Current);
+        _primary.Click += (_, _) =>
+        {
+            switch (_main)
+            {
+                case Main.Play: LaunchGame(); break;
+                case Main.Enable: Emergency(); break;
+                default: Install(Variant.Current); break;
+            }
+        };
+        _second.Click += (_, _) => Install(Variant.Current);
+        _noteLink.Click += (_, _) => ShowDocs(false);
         _rollback.Click += (_, _) => Install(Variant.Rollback051);
         _repair.Click += (_, _) => Repair();
         _uninstall.Click += (_, _) => Uninstall();
         _emergency.Click += (_, _) => Emergency();
+        _details.Click += (_, _) => { _showDetails = !_showDetails; RefreshView(); };
         _readme.Click += (_, _) => ShowDocs(false);
         _licenses.Click += (_, _) => ShowDocs(true);
 
@@ -108,243 +153,371 @@ internal sealed class MainForm : Form
         ApplyTexts();
     }
 
-    private int S(int px) => (int)Math.Round(px * DeviceDpi / 96.0);
+    private int S(int px) => (int)Math.Round(px * Theme.DpiOf(this) / 96.0);
+
+    /// <summary>Screenshot QA: build and show windows without activating them (never takes the focus from a running game).</summary>
+    internal static bool NoActivate;
+    protected override bool ShowWithoutActivation => NoActivate;
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitleBar(Handle); }
-    protected override void OnResize(EventArgs e) { base.OnResize(e); DoLayout(); }
+    protected override void OnResize(EventArgs e) { base.OnResize(e); DoLayout(); Invalidate(); }
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);   // Windows has already resized the window for the new monitor (per-monitor DPI v2)
+        ApplyDpi();
+    }
+
+    /// <summary>Rebuilds fonts, the cover painting and the layout for the window's DPI (monitor change, or the screenshot QA scale).</summary>
+    internal void ApplyDpi()
+    {
+        void Walk(Control.ControlCollection cs) { foreach (Control c in cs) { if (c is DarkControl d) d.ApplyFont(); Walk(c.Controls); } }
+        Walk(Controls);
+        _hero.Drop();
+        DoLayout(); Invalidate(true);
+    }
+    protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); PaintSurface(e.Graphics); }
+
+    private int FooterTop => ClientSize.Height - S(52);
+    private int ColumnX => ClientSize.Width - S(40) - S(300);
+
+    /// <summary>The form's own surface (also used by the screenshot mode): canvas, the ready-check divider and the footer strip.</summary>
+    internal void PaintSurface(Graphics g)
+    {
+        int W = ClientSize.Width, H = ClientSize.Height, top = _hero.Height;
+        using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, 0, top, W, H - top);
+        using (var p = new Pen(Theme.Line))
+        {
+            if (!_showDetails) g.DrawLine(p, ColumnX - S(24), top + S(14), ColumnX - S(24), FooterTop - S(16));
+            using (var b = new SolidBrush(Theme.Footer)) g.FillRectangle(b, 0, FooterTop, W, H - FooterTop);
+            g.DrawLine(p, 0, FooterTop, W, FooterTop);
+        }
+    }
 
     // ------------------------------------------------------------------ layout
     private void DoLayout()
     {
-        if (_cGame == null) return;
-        int W = ClientSize.Width, H = ClientSize.Height, M = S(16), G = S(12);
-        _banner.SetBounds(0, 0, W, S(118));
-        _lang.SetBounds(W - S(70), S(14), S(52), S(28));
-        int colW = (W - 2 * M - G) / 2, xl = M, xr = M + colW + G, y = S(118) + M;
-        int p = S(14), top = S(44), bw = S(96), iw = colW - 2 * p;
+        if (_tOff == null || _log == null) return;
+        int W = ClientSize.Width, H = ClientSize.Height;
+        int heroH = Math.Min(S(300), Math.Max(S(260), H - S(320)));
+        _hero.SetBounds(0, 0, W, heroH);
 
-        // game card (every text line is measured: long texts wrap and the card grows)
-        _path.SetBounds(p, top, iw - 2 * bw - S(12), S(32));
-        _browse.SetBounds(_path.Right + S(6), top, bw, S(32));
-        _detect.SetBounds(_browse.Right + S(6), top, bw, S(32));
-        int gy = top + S(42);
-        gy = Line(_sGame, p, gy, iw);
-        int rlw = _rlInstall.Visible ? Math.Min(S(230), _rlInstall.PreferredTextWidth()) : 0;
-        int rlTop = gy;
-        gy = Math.Max(Line(_sRl, p, gy, iw - (rlw > 0 ? rlw + S(10) : 0)), rlw > 0 ? gy + S(34) : 0);
-        _rlInstall.SetBounds(p + iw - rlw, rlTop - S(2), rlw, S(30));
-        gy = Line(_sInst, p, gy, iw);
-        int gameH = gy + S(8);
+        // cover: language switch top right; main button + second action + state note on one row, aligned to the title text
+        var lang = _langBox.Arrange(S(28));
+        _langBox.SetBounds(W - S(16) - lang.Width, S(12), lang.Width, lang.Height);
+        int bx = _hero.TextLeft, by = heroH - S(26) - S(46);
+        int pw = Math.Max(S(220), _primary.PreferredTextWidth(64));
+        _primary.SetBounds(bx, by, pw, S(46));
+        int nx = _primary.Right + S(20);
+        if (_second.Visible) { int sw = _second.PreferredTextWidth(24); _second.SetBounds(nx - S(8), by + S(7), sw, S(32)); nx = _second.Right + S(16); }
+        int nw = Math.Min(S(420), W - nx - S(40));
+        int nh = _note.PreferredHeight(nw);
+        int lh = _noteLink.Visible ? S(20) : 0;
+        int ny = by + (S(46) - nh - lh) / 2;
+        _note.SetBounds(nx, ny, nw, nh);
+        if (_noteLink.Visible) _noteLink.SetBounds(nx + (_note.Dot != Dot.None ? S(24) : 0), _note.Bottom, _noteLink.PreferredTextWidth(6), S(20));
 
-        // GPU card
-        int vy = top;
-        foreach (var a in _sAdapters) if (a.Visible) vy = Line(a, p, vy, iw);
-        vy = Line(_sHags, p, vy + S(2), iw);
-        vy = Line(_sDlss, p, vy + S(2), iw);
-        vy = Line(_sFsr, p, vy, iw);
-        vy = Line(_sGpuNote, p, vy + S(2), iw);
-        int gpuH = vy + S(8);
-        int row1 = Math.Max(gameH, gpuH);
-        _cGame.SetBounds(xl, y, colW, row1); _cGpu.SetBounds(xr, y, colW, row1);
-        y += row1 + G;
+        int y0 = heroH + S(14), M = S(44), colX = ColumnX, colW = S(300), modesW = colX - S(24) - S(36) - M;
+        int fy = FooterTop;
 
-        // frame generation card
-        int tw = (iw - 2 * S(8)) / 3;
-        _tOff.SetBounds(p, top, tw, S(76)); _tDlss.SetBounds(p + tw + S(8), top, tw, S(76)); _tFsr.SetBounds(p + 2 * (tw + S(8)), top, tw, S(76));
-        int my = top + S(86);
-        _lMul.SetBounds(p, my + S(6), S(150), S(22));
-        int mx = p + S(150);
-        foreach (var b in _mulButtons) { b.SetBounds(mx, my, S(54), S(30)); mx += S(58); }
-        int aw = Math.Max(S(110), _apply.PreferredTextWidth());
-        _apply.SetBounds(p + iw - aw, my, aw, S(30));
-        int fgH = Line(_fgNote, p, my + S(40), iw) + S(8);
-
-        // components card
-        int cy = top;
-        cy = Line(_sVersion, p, cy, iw);
-        cy = Line(_sFiles, p, cy, iw);
-        cy = Line(_sSl, p, cy, iw);
-        if (_slPick.Visible) { _slPick.SetBounds(p + S(14), cy - S(2), Math.Min(iw, _slPick.PreferredTextWidth(20)), S(24)); cy += S(26); }
-        cy = Line(_sFsrDlls, p, cy, iw);
-        cy = Line(_sEmerg, p, cy, iw);
-        int compH = cy + S(8);
-        int row2 = Math.Max(fgH, compH);
-        _cFg.SetBounds(xl, y, colW, row2); _cComp.SetBounds(xr, y, colW, row2);
-        y += row2 + G;
-
-        // actions
-        int ax = M, ah = S(40);
-        foreach (var b in new[] { _primary, _repair, _uninstall, _rollback, _emergency })
+        // modes + multiplier + note
+        bool modes = !_showDetails;
+        foreach (var c in new Control[] { _tOff, _tDlss, _tFsr, _lMul, _mulBox, _apply, _fgNote, _readyTitle, _rGame, _detect, _browse, _rRl, _rlInstall, _rGpu, _rHags, _rFiles })
+            c.Visible = modes && c switch { _ when c == _apply => _info.Present, _ when c == _rlInstall => _rlInstall.Enabled || _rlInstall.Tag is true, _ when c == _rFiles => _info.Present, _ => true };
+        foreach (var c in new Control[] { _compTitle, _sVersion, _sFiles, _sSl, _slPick, _sFsrDlls, _sEmerg, _logTitle, _log })
+            c.Visible = !modes && (c != _slPick || _slPick.Tag is true);
+        if (modes)
         {
-            int w = Math.Max(b == _primary ? S(230) : S(120), b.PreferredTextWidth(b == _primary ? 40 : 26));
-            b.SetBounds(ax, y, w, ah); ax += w + S(8);
-        }
-        int lw = _licenses.PreferredTextWidth(16), rw = _readme.PreferredTextWidth(16);
-        _licenses.SetBounds(W - M - lw, y, lw, ah); _readme.SetBounds(_licenses.Left - rw - S(4), y, rw, ah);
-        y += ah + S(10);
-        _progress.SetBounds(M, y, W - 2 * M, S(4)); y += S(4) + S(10);
-        _log.SetBounds(M, y, W - 2 * M, Math.Max(S(90), H - y - M));
-    }
+            int gap = S(28), tw = (modesW - 2 * gap) / 3;
+            int th = new[] { _tOff, _tDlss, _tFsr }.Max(t => t.PreferredHeight(tw)), tp = _tOff.Pad;   // tabs reach tp beyond the text edge (focus ring room)
+            _tOff.SetBounds(M - tp, y0 - tp, tw + 2 * tp, th); _tDlss.SetBounds(M + tw + gap - tp, y0 - tp, tw + 2 * tp, th); _tFsr.SetBounds(M + 2 * (tw + gap) - tp, y0 - tp, tw + 2 * tp, th);
+            int my = y0 - tp + th + S(8);
+            int lw = _lMul.PreferredWidth + S(14);
+            _lMul.SetBounds(M, my + S(7), lw, S(20));
+            var mb = _mulBox.Arrange(S(34));
+            _mulBox.SetBounds(M + lw, my, mb.Width, mb.Height);
+            int aw = Math.Max(S(110), _apply.PreferredTextWidth(28));
+            _apply.SetBounds(M + modesW - aw, my + S(1), aw, S(32));
+            int noteY = my + S(34) + S(10);
+            _fgNote.SetBounds(M, noteY, modesW, Math.Min(_fgNote.PreferredHeight(modesW), fy - S(10) - noteY));
 
-    /// <summary>Places a status line at (x, y) with the height its wrapped text needs; returns the y below it.</summary>
-    private int Line(StatusLine s, int x, int y, int w)
-    {
-        int indent = s.Dot != Dot.None ? S(22) : 0;
-        int h = Math.Max(S(20), TextRenderer.MeasureText(s.Text.Length == 0 ? " " : s.Text, s.Font, new Size(Math.Max(20, w - indent), int.MaxValue),
-                                                         TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + S(3));
-        s.SetBounds(x, y, w, h);
-        return y + h + S(3);
+            // ready check
+            int ry = y0 + S(1);
+            _readyTitle.SetBounds(colX, ry, colW, S(24)); ry += S(32);
+            _rGame.SetBounds(colX, ry, colW, _rGame.PreferredHeight(colW));
+            _browse.SetBounds(colX + colW - _browse.PreferredTextWidth(4), ry, _browse.PreferredTextWidth(4), S(20));
+            _detect.SetBounds(_browse.Left - S(12) - _detect.PreferredTextWidth(4), ry, _detect.PreferredTextWidth(4), S(20));
+            ry = _rGame.Bottom + S(10);
+            _rRl.SetBounds(colX, ry, colW, _rRl.PreferredHeight(colW));
+            if (_rlInstall.Visible) { int w = _rlInstall.PreferredTextWidth(4); _rlInstall.SetBounds(colX + colW - w, ry, w, S(20)); }
+            ry = _rRl.Bottom + S(10);
+            _rGpu.SetBounds(colX, ry, colW, _rGpu.PreferredHeight(colW)); ry = _rGpu.Bottom + S(10);
+            _rHags.SetBounds(colX, ry, colW, _rHags.PreferredHeight(colW)); ry = _rHags.Bottom + S(10);
+            if (_rFiles.Visible) _rFiles.SetBounds(colX, ry, colW, Math.Min(_rFiles.PreferredHeight(colW), fy - S(8) - ry));
+        }
+        else
+        {
+            // details: log (wide, left) and components (right column)
+            int cx = colX - S(64), cw = colW + S(64), lx = M, lwid = cx - S(28) - M;
+            _logTitle.SetBounds(lx, y0, lwid, S(24));
+            _log.SetBounds(lx, y0 + S(32), lwid, fy - S(14) - (y0 + S(32)));
+            _compTitle.SetBounds(cx, y0, cw, S(24));
+            int cy = y0 + S(32);
+            foreach (var s in new[] { _sVersion, _sFiles, _sSl })
+            { s.SetBounds(cx, cy, cw, s.PreferredHeight(cw)); cy = s.Bottom + S(8); }
+            if (_slPick.Visible) { _slPick.SetBounds(cx + S(24), cy - S(4), Math.Min(cw - S(24), _slPick.PreferredTextWidth(6)), S(20)); cy += S(22); }
+            foreach (var s in new[] { _sFsrDlls, _sEmerg })
+            { s.SetBounds(cx, cy, cw, s.PreferredHeight(cw)); cy = s.Bottom + S(8); }
+        }
+
+        // footer: maintenance left, details + documents right
+        int fx = S(30), fh = S(34), fyb = fy + (S(52) - fh) / 2;
+        foreach (var b in new[] { _repair, _emergency, _rollback, _uninstall }) { int w = b.PreferredTextWidth(20); b.SetBounds(fx, fyb, w, fh); fx += w + S(2); }
+        int rx = W - S(26);
+        foreach (var b in new[] { _licenses, _readme, _details }) { int w = b.PreferredTextWidth(24); rx -= w; b.SetBounds(rx, fyb, w, fh); rx -= S(2); }
     }
 
     // ------------------------------------------------------------------ texts + state
-    private void ApplyTexts()
+    private void ApplyTexts(bool readDisk = true)
     {
-        _lang.Text = L.Ru ? "EN" : "RU";
-        _cGame.Title = L.T("Игра", "Game"); _cGpu.Title = L.T("Видеокарта", "Graphics card");
-        _cFg.Title = L.T("Генерация кадров", "Frame generation"); _cComp.Title = L.T("Компоненты", "Components");
-        _browse.Text = L.T("Обзор…", "Browse…"); _detect.Text = L.T("Найти", "Detect");
-        _lMul.Text = L.T("Множитель кадров:", "Frame multiplier:");
+        _hero.Title = "Performance Overhaul";
+        _hero.Tagline = L.T("Генерация кадров для Sons of the Forest", "Frame generation for Sons of the Forest");
+        _langRu.Selected = L.Ru; _langEn.Selected = !L.Ru;
+        _tOff.Text = L.T("Выкл.", "Off"); _tDlss.Text = "NVIDIA DLSS"; _tFsr.Text = "AMD FSR";
+        _lMul.Text = L.T("Множитель кадров", "Frame multiplier");
+        _mulButtons[^1].Text = L.T("Авто", "Auto");
         _apply.Text = L.T("Применить", "Apply");
-        _slPick.Text = L.T("Указать локальный Streamline SDK (zip / папка)…", "Use a local Streamline SDK (zip / folder)…");
-        _repair.Text = L.T("Восстановить", "Repair"); _uninstall.Text = L.T("Удалить", "Uninstall");
-        _rollback.Text = L.T("Откат на 0.5.1", "Roll back to 0.5.1");
-        _licenses.Text = L.T("Лицензии", "Licenses");
-        _tOff.Text = L.T("Выкл.", "Off");
-        _tDlss.Text = "NVIDIA DLSS"; _tFsr.Text = "AMD FSR";
-        RefreshState();
+        _readyTitle.Text = L.T("Готовность", "Ready check");
+        _detect.Text = L.T("Найти", "Detect"); _browse.Text = L.T("Изменить…", "Change…");
+        _repair.Text = L.T("Восстановить", "Repair"); _rollback.Text = L.T("Откатить на 0.5.1", "Roll back to 0.5.1");
+        _uninstall.Text = L.T("Удалить…", "Uninstall…");
+        _details.Text = L.T("Подробности", "Details");
+        _readme.Text = L.T("Документация", "Documentation"); _licenses.Text = L.T("Лицензии", "Licenses");
+        _compTitle.Text = L.T("Компоненты", "Components"); _logTitle.Text = L.T("Журнал", "Log");
+        _slPick.Text = L.T("Указать скачанный Streamline SDK (zip или папка)…", "Use a downloaded Streamline SDK (zip or folder)…");
+        _noteLink.Text = L.T("Что нового", "What’s new");
+        _second.Text = L.T("Переустановить", "Reinstall");
+        _tip.SetToolTip(_details, L.T("Состояние компонентов, загрузка Streamline, журнал операций", "Component state, Streamline download, operation log"));
+        if (readDisk) RefreshState(); else RefreshView();
         foreach (Control c in Controls) c.Invalidate(true);
     }
 
+    private bool _exists, _off, _slPresent;
+
+    /// <summary>Reads the game folder (detection, SHA-256 verification, cfg) and redraws. Only after a folder change or an operation:
+    /// clicks on modes, multipliers, language and views use <see cref="RefreshView"/> and never touch the disk.</summary>
     internal void RefreshState()
     {
         var dir = GameDir;
-        bool exists = dir.Length > 0 && Directory.Exists(dir);
-        _check = exists ? GameLocator.Check(dir) : null;
-        _info = exists ? ModInstaller.Detect(dir) : new(null, "none", null, false);
-        _verify = exists && _info.Manifest != null ? ModInstaller.VerifyDetailed(dir) : null;
-        bool sotf = _check is { IsSotf: true };
+        _exists = dir.Length > 0 && Directory.Exists(dir);
+        _check = _exists ? GameLocator.Check(dir) : null;
+        _info = _exists ? ModInstaller.Detect(dir) : new(null, "none", null, false);
+        _verify = _exists && _info.Manifest != null ? ModInstaller.VerifyDetailed(dir) : null;
+        _off = _exists && ModInstaller.IsEmergencyDisabled(dir);
+        _slPresent = _exists && ThirdParty.StreamlineFiles.All(n => File.Exists(Path.Combine(dir, ThirdParty.SlFolder, n)));
+        if (!_touched && _exists && ModConfig.ReadFrameGeneration(dir) is { } cfgFg) { _fg = cfgFg; _mul = ModConfig.ReadFrameMultiplier(dir) ?? "2"; }
+        RefreshView();
+    }
 
-        // game card
-        Set(_sGame, !exists ? Dot.Warn : sotf ? Dot.Ok : Dot.Error,
-            !exists ? L.T("Укажите папку игры (Steam: Sons Of The Forest)", "Choose the game folder (Steam: Sons Of The Forest)")
-                    : sotf ? L.T("Sons of the Forest найдена", "Sons of the Forest found") : L.T("В папке нет SonsOfTheForest.exe", "No SonsOfTheForest.exe in this folder"));
+    private void RefreshView()
+    {
+        var dir = GameDir;
+        bool exists = _exists, off = _off, slPresent = _slPresent;
+        bool sotf = _check is { IsSotf: true };
         var rl = _check?.RedLoader;
-        Set(_sRl, rl switch { RedLoaderState.Ok => Dot.Ok, RedLoaderState.UnknownVersion => Dot.Warn, null => Dot.None, _ => Dot.Error },
+        bool damaged = _verify != null && _verify.Missing.Count + _verify.Corrupt.Count > 0;
+        Text = L.T($"Sons of the Forest Performance Overhaul — установщик {KnownBuilds.Current}", $"Sons of the Forest Performance Overhaul — Setup {KnownBuilds.Current}");
+
+        // ---- ready check
+        Set(_rGame, !exists ? Dot.Warn : sotf ? Dot.Ok : Dot.Error,
+            !exists ? L.T("Папка игры не выбрана", "Game folder not chosen") : sotf ? L.T("Игра найдена", "Game found") : L.T("В папке нет SonsOfTheForest.exe", "No SonsOfTheForest.exe in this folder"),
+            exists ? ShortPath(Disp(dir)) : L.T("Steam: …\\steamapps\\common\\Sons Of The Forest", "Steam: …\\steamapps\\common\\Sons Of The Forest"));
+        _tip.SetToolTip(_rGame, exists ? Disp(dir) : "");
+        Set(_rRl, rl switch { RedLoaderState.Ok => Dot.Ok, RedLoaderState.UnknownVersion => Dot.Warn, RedLoaderState.WrongVersion => Dot.Error, RedLoaderState.Missing => Dot.Warn, _ => Dot.None },
             rl switch
             {
-                RedLoaderState.Ok => $"RedLoader {_check!.RedLoaderVersion} — OK",
-                RedLoaderState.UnknownVersion => L.T("RedLoader найден, версия не определена", "RedLoader found, version unknown"),
-                RedLoaderState.WrongVersion => L.T($"RedLoader {_check!.RedLoaderVersion}: нужна 0.8.x (другие моды могут зависеть от неё — замена только по вашему решению)",
-                                                   $"RedLoader {_check!.RedLoaderVersion}: 0.8.x required (other mods may depend on it — replaced only if you choose)"),
-                RedLoaderState.Missing => L.T("RedLoader не установлен — нужен 0.8.6 (LGPL-2.1, официальный релиз GitHub)", "RedLoader not installed — 0.8.6 required (LGPL-2.1, official GitHub release)"),
-                _ => "RedLoader: —",
+                RedLoaderState.Ok => $"RedLoader {_check!.RedLoaderVersion}",
+                RedLoaderState.UnknownVersion => L.T("RedLoader: версия не определена", "RedLoader: version unknown"),
+                RedLoaderState.WrongVersion => L.T($"RedLoader {_check!.RedLoaderVersion}: нужна 0.8.x", $"RedLoader {_check!.RedLoaderVersion}: 0.8.x required"),
+                RedLoaderState.Missing => L.T("RedLoader не установлен", "RedLoader not installed"),
+                _ => "RedLoader",
+            },
+            rl switch
+            {
+                RedLoaderState.Missing => L.T("Загрузчик модов, нужен 0.8.6 (LGPL-2.1)", "Mod loader, 0.8.6 required (LGPL-2.1)"),
+                RedLoaderState.WrongVersion => L.T("Другие моды могут зависеть от неё: замена только по вашему решению", "Other mods may depend on it: replaced only if you choose"),
+                _ => L.T("Загрузчик модов", "Mod loader"),
             });
-        _rlInstall.Visible = sotf && rl is RedLoaderState.Missing or RedLoaderState.WrongVersion;
-        _rlInstall.Text = rl == RedLoaderState.Missing ? L.T("Установить RedLoader 0.8.6", "Install RedLoader 0.8.6") : L.T("Заменить на 0.8.6…", "Replace with 0.8.6…");
-        Set(_sInst, _info.Present ? (_info.IsCurrent ? Dot.Ok : Dot.Warn) : Dot.Info,
-            _info.Present ? L.T($"Мод установлен: {_info.Version} ({SourceText()})", $"Mod installed: {_info.Version} ({SourceText()})")
-                          : L.T("Мод не установлен", "Mod not installed"));
-        _banner.Installed = _info.Present ? L.T("Установлено: ", "Installed: ") + _info.Version : exists ? L.T("Не установлено", "Not installed") : "";
-        _banner.InstalledDot = _info.IsCurrent ? Dot.Ok : _info.Present ? Dot.Warn : Dot.Info;
+        _rlInstall.Tag = sotf && rl is RedLoaderState.Missing or RedLoaderState.WrongVersion;
+        _rlInstall.Text = rl == RedLoaderState.Missing ? L.T("Установить", "Install") : L.T("Заменить…", "Replace…");
+        _rlInstall.Enabled = !_busy && _rlInstall.Tag is true;
 
-        // GPU card
-        for (int i = 0; i < _sAdapters.Length; i++)
-        {
-            _sAdapters[i].Visible = i < Math.Max(1, _gpus.Count);
-            if (i < _gpus.Count)
-                Set(_sAdapters[i], Dot.Info, $"{_gpus[i].Name}  ·  {_gpus[i].VramBytes / 1073741824.0:0.#} GB  ·  {(_gpus[i].D3D12 ? "DirectX 12" : L.T("без DirectX 12", "no DirectX 12"))}");
-            else if (i == 0) Set(_sAdapters[0], Dot.Warn, L.T("Видеокарта не определена", "Graphics card not detected"));
-        }
-        Set(_sHags, _hags == 2 ? Dot.Ok : _hags == 1 ? Dot.Error : Dot.Warn,
-            _hags == 2 ? L.T("Аппаратное планирование GPU (HAGS): включено", "Hardware-accelerated GPU scheduling (HAGS): on")
-            : _hags == 1 ? L.T("HAGS выключено — нужно для NVIDIA DLSS FG", "HAGS off — required for NVIDIA DLSS FG")
-            : L.T("HAGS: состояние не определено", "HAGS: state unknown"));
-        Set(_sDlss, _dlss.Available ? Dot.Ok : Dot.Error, "NVIDIA DLSS Frame Generation — " + L.T(_dlss.Status));
-        Set(_sFsr, _fsr.Available ? Dot.Ok : Dot.Error, "AMD FSR Frame Generation — " + L.T(_fsr.Status));
-        _sGpuNote.Text = "AMD FSR: " + L.T(_fsr.Note) + ".";
+        var gpu = _gpus.OrderByDescending(g => g.VendorId == 0x10DE).ThenByDescending(g => g.VramBytes).FirstOrDefault();
+        string dlssShort = _dlss.Available ? (_dlss.Multipliers.Contains("4") ? L.T("DLSS до ×4", "DLSS up to ×4") : "DLSS ×2") : L.T("DLSS недоступен", "no DLSS");
+        string fsrShort = _fsr.Available ? "FSR ×2" : L.T("FSR недоступен", "no FSR");
+        Set(_rGpu, _gpus.Count == 0 ? Dot.Warn : _dlss.Available || _fsr.Available ? Dot.Ok : Dot.Error,
+            gpu == null ? L.T("Видеокарта не определена", "Graphics card not detected") : gpu.Name + (_gpus.Count > 1 ? L.T($" и ещё {_gpus.Count - 1}", $" + {_gpus.Count - 1} more") : ""),
+            dlssShort + ", " + fsrShort);
+        _tip.SetToolTip(_rGpu, string.Join("\n", _gpus.Select(g => $"{g.Name}: {g.VramBytes / 1073741824.0:0.#} {L.T("ГБ", "GB")}, {(g.D3D12 ? "DirectX 12" : L.T("без DirectX 12", "no DirectX 12"))}"))
+            + (_gpus.Count > 0 ? "\n\n" : "") + "NVIDIA DLSS Frame Generation: " + Theme.Pretty(L.T(_dlss.Status)) + "\nAMD FSR Frame Generation: " + Theme.Pretty(L.T(_fsr.Status)) + "\n" + L.T(_fsr.Note));
+        Set(_rHags, _hags == 2 ? Dot.Ok : _hags == 1 ? Dot.Error : Dot.Warn,
+            _hags == 2 ? L.T("HAGS включено", "HAGS on") : _hags == 1 ? L.T("HAGS выключено", "HAGS off") : L.T("HAGS: не определено", "HAGS: unknown"),
+            _hags == 2 ? "" : L.T("Нужно для NVIDIA DLSS FG", "Required for NVIDIA DLSS FG"));
+        _tip.SetToolTip(_rHags, L.T("Аппаратное планирование GPU: Параметры > Система > Дисплей > Графика", "Hardware-accelerated GPU scheduling: Settings > System > Display > Graphics"));
+        if (_verify == null) Set(_rFiles, Dot.Warn, L.T("Без манифеста установщика", "No setup manifest"), L.T("«Обновить» возьмёт файлы под контроль", "\"Update\" takes the files over"));
+        else if (!damaged) Set(_rFiles, Dot.Ok, L.T("Файлы мода в порядке", "Mod files OK"), L.T($"{_verify.Ok} {Plural(_verify.Ok, "файл", "файла", "файлов")}, SHA-256 совпадают", $"{_verify.Ok} files, SHA-256 match"));
+        else Set(_rFiles, Dot.Error, L.T("Файлы мода повреждены", "Mod files damaged"),
+            L.T($"Нет {_verify.Missing.Count}, повреждено {_verify.Corrupt.Count}", $"{_verify.Missing.Count} missing, {_verify.Corrupt.Count} damaged"));
 
-        // frame generation card
-        if (!_touched && exists && ModConfig.ReadFrameGeneration(dir) is { } cfgFg) { _fg = cfgFg; _mul = ModConfig.ReadFrameMultiplier(dir) ?? "2"; }
-        bool slPresent = exists && ThirdParty.StreamlineFiles.All(n => File.Exists(Path.Combine(dir, ThirdParty.SlFolder, n)));
+        // ---- modes
         Txt? dlssLock = !_dlss.Available ? _dlss.Status : (_slFailure != null && !slPresent && _info.Present) ? _slFailure : null;
-        _tOff.Subtitle = L.T("оригинальный рендер, без хуков", "original rendering, no hooks");
-        _tDlss.Subtitle = dlssLock != null ? L.T("недоступно", "unavailable") : _dlss.Multipliers.Contains("4") ? L.T("до x4 · GeForce RTX 50", "up to x4 · GeForce RTX 50") : L.T("x2 · GeForce RTX 40", "x2 · GeForce RTX 40");
-        _tFsr.Subtitle = _fsr.Available ? L.T("x2 · видеокарты DirectX 12", "x2 · DirectX 12 GPUs") : L.T("недоступно", "unavailable");
+        _tOff.Description = L.T("Оригинальный рендер, без\u00A0хуков. Мод остаётся установленным.", "Original rendering, no hooks. The mod stays installed.");
+        _tDlss.Description = dlssLock == null
+            ? (_dlss.Multipliers.Contains("4") ? L.T("До\u00A0×4 кадров на\u00A0вашей GeForce RTX\u00A050. С\u00A0NVIDIA Reflex.", "Up to ×4 frames on your GeForce RTX 50. With NVIDIA Reflex.")
+                                               : L.T("×2 кадров на\u00A0GeForce RTX\u00A040 (×3 и\u00A0×4\u00A0— на\u00A0RTX\u00A050). С\u00A0NVIDIA Reflex.", "×2 frames on GeForce RTX 40 (×3 and ×4 on RTX 50). With NVIDIA Reflex."))
+            : dlssLock == _slFailure ? L.T("Нет библиотек NVIDIA Streamline. «Восстановить» повторит загрузку.", "NVIDIA Streamline DLLs are missing. \"Repair\" retries the download.")
+            : L.T("Недоступно на этом компьютере: причина ниже.", "Unavailable on this PC: see the reason below.");
+        _tFsr.Description = _fsr.Available ? L.T("×2 кадров на\u00A0любой видеокарте с\u00A0DirectX\u00A012.", "×2 frames on any DirectX 12 graphics card.") : L.T("Нужна видеокарта с\u00A0DirectX\u00A012.", "Needs a DirectX 12 graphics card.");
         _tDlss.Locked = dlssLock != null; _tFsr.Locked = !_fsr.Available;
-        _tip.SetToolTip(_tDlss, dlssLock != null ? L.T(dlssLock) : L.T(_dlss.Status));
-        _tip.SetToolTip(_tFsr, L.T(_fsr.Status) + "\n" + L.T(_fsr.Note));
+        _tip.SetToolTip(_tDlss, Theme.Pretty(Disp(dlssLock != null ? L.T(dlssLock) : L.T(_dlss.Status))));
+        _tip.SetToolTip(_tFsr, Theme.Pretty(L.T(_fsr.Status)) + "\n" + L.T(_fsr.Note));
         if ((_fg == "DLSSG" && _tDlss.Locked) || (_fg == "FSR" && _tFsr.Locked)) _fg = "Off";
         _tOff.Selected = _fg == "Off"; _tDlss.Selected = _fg == "DLSSG"; _tFsr.Selected = _fg == "FSR";
         var allowed = _fg == "DLSSG" ? _dlss.Multipliers : _fg == "FSR" ? new[] { "2" } : Array.Empty<string>();
         if (allowed.Length > 0 && !allowed.Contains(_mul)) _mul = "2";
-        foreach (var b in _mulButtons) { b.Enabled = allowed.Contains((string)b.Tag!); b.Selected = b.Enabled && (string)b.Tag! == _mul; }
-        _fgNote.Text = _fg switch
+        foreach (var b in _mulButtons)
         {
-            "DLSSG" => L.T(_dlss.Note),
-            "FSR" => L.T("AMD FSR: только x2. ", "AMD FSR: x2 only. ") + L.T(_fsr.Note),
-            _ => L.T("Мод не ставит графических хуков (оригинальный путь рендера). Выбор меняется и в игре: Настройки > Графика.",
-                     "The mod installs no graphics hooks (original rendering path). Also selectable in-game: Options > Graphics."),
+            b.Enabled = !_busy && allowed.Contains((string)b.Tag!); b.Selected = allowed.Contains((string)b.Tag!) && (string)b.Tag! == _mul;
+            _tip.SetToolTip(b, allowed.Contains((string)b.Tag!) ? "" : _fg == "Off" ? L.T("Генерация кадров выключена", "Frame generation is off")
+                : _fg == "FSR" ? L.T("AMD FSR: только ×2", "AMD FSR: ×2 only") : L.T("Нужна GeForce RTX 50", "Needs a GeForce RTX 50"));
+        }
+        _mulBox.Enabled = allowed.Length > 0 && !_busy;
+        _fgNote.Text = Disp(_fg switch
+        {
+            "DLSSG" => Cap(L.T(_dlss.Note)),
+            "FSR" => L.T("AMD FSR: только ×2. ", "AMD FSR: ×2 only. ") + Cap(L.T(_fsr.Note)),
+            _ => L.T("Мод не ставит графических хуков. Режим меняется и в игре: Настройки > Графика.", "The mod installs no graphics hooks. The mode can also be changed in game: Options > Graphics."),
         } + (dlssLock == null ? "" : "\n" + (dlssLock == _slFailure
-            ? L.T("NVIDIA DLSS: библиотеки Streamline не установлены (причина — в «Компоненты»); «Восстановить» повторит загрузку.",
-                  "NVIDIA DLSS: Streamline DLLs not installed (reason under \"Components\"); \"Repair\" retries the download.")
-            : "NVIDIA DLSS: " + L.T(dlssLock)));
-        _fgNote.Text = Disp(_fgNote.Text);
-        _apply.Visible = _info.Present; _apply.Enabled = !_busy && _info.Present && _touched;
+            ? L.T("NVIDIA DLSS: библиотеки Streamline не установлены (причина — в «Подробностях»); «Восстановить» повторит загрузку.",
+                  "NVIDIA DLSS: Streamline DLLs not installed (reason under \"Details\"); \"Repair\" retries the download.")
+            : "NVIDIA DLSS: " + Theme.Pretty(L.T(dlssLock)))));
+        _apply.Enabled = !_busy && _info.Present && _touched;
+        foreach (var t in new[] { _tOff, _tDlss, _tFsr }) t.Enabled = !_busy;
 
-        // components card
+        // ---- components (details view)
         Set(_sVersion, Dot.Info, _info.Present
-            ? L.T($"Версия: {_info.Version} → {KnownBuilds.Current}", $"Version: {_info.Version} → {KnownBuilds.Current}")
+            ? L.T($"Версия: {_info.Version} → {KnownBuilds.Current} (установлена {SourceText()})", $"Version: {_info.Version} → {KnownBuilds.Current} (installed {SourceText()})")
             : L.T($"Будет установлена версия {KnownBuilds.Current}", $"Version {KnownBuilds.Current} will be installed"));
         if (_verify == null) Set(_sFiles, _info.Present ? Dot.Warn : Dot.None, _info.Present
             ? L.T("Файлы: без манифеста установщика (ручная установка / переключатель) — «Обновить» возьмёт их под контроль", "Files: no setup manifest (manual / switcher install) — \"Update\" takes them over")
-            : L.T("Файлы мода: —", "Mod files: —"));
-        else if (_verify.Missing.Count + _verify.Corrupt.Count == 0) Set(_sFiles, Dot.Ok, L.T($"Файлы мода: все {_verify.Ok} в порядке (SHA-256)", $"Mod files: all {_verify.Ok} OK (SHA-256)"));
+            : L.T("Файлы мода: ещё не установлены", "Mod files: not installed yet"));
+        else if (!damaged) Set(_sFiles, Dot.Ok, L.T($"Файлы мода: все {_verify.Ok} в порядке (SHA-256)", $"Mod files: all {_verify.Ok} OK (SHA-256)"));
         else Set(_sFiles, Dot.Error, L.T($"Файлы мода: нет {_verify.Missing.Count}, повреждено {_verify.Corrupt.Count} — нажмите «Восстановить»",
                                        $"Mod files: {_verify.Missing.Count} missing, {_verify.Corrupt.Count} damaged — click \"Repair\""));
         if (slPresent) Set(_sSl, Dot.Ok, L.T("NVIDIA Streamline 2.14.16: установлен (проверяется SHA-256 и подпись NVIDIA)", "NVIDIA Streamline 2.14.16: installed (SHA-256 + NVIDIA signature checked)"));
         else if (!_dlss.Available) Set(_sSl, Dot.None, L.T("NVIDIA Streamline: не нужен для этой видеокарты", "NVIDIA Streamline: not needed for this graphics card"));
         else if (_slFailure != null) Set(_sSl, Dot.Error, L.T(_slFailure));
         else if (_slSource != null) Set(_sSl, Dot.Info, L.T($"NVIDIA Streamline 2.14.16: будет взят из {_slSource}", $"NVIDIA Streamline 2.14.16: will be taken from {_slSource}"));
-        else Set(_sSl, Dot.Info, L.T("NVIDIA Streamline 2.14.16: не входит в пакет (лицензия NVIDIA) — при установке загружается официальный релиз с github.com/NVIDIA-RTX/Streamline (только нужные ~8 МБ)",
-                                     "NVIDIA Streamline 2.14.16: not bundled (NVIDIA license) — downloaded during install from the official github.com/NVIDIA-RTX/Streamline release (only the needed ~8 MB)"));
-        _slPick.Visible = _dlss.Available && !slPresent;
+        else Set(_sSl, Dot.Info, L.T("NVIDIA Streamline 2.14.16 не входит в установщик (лицензия NVIDIA)", "NVIDIA Streamline 2.14.16 is not bundled (NVIDIA license)"),
+                 L.T("Загрузится при установке с github.com/NVIDIA-RTX, ~8 МБ", "Downloaded during install from github.com/NVIDIA-RTX, ~8 MB"));
+        _slPick.Tag = _dlss.Available && !slPresent;
+        _slPick.Enabled = !_busy;
         Set(_sFsrDlls, Dot.Ok, L.T("AMD FSR SDK 2.4.0: в составе установщика (подпись AMD проверяется)", "AMD FSR SDK 2.4.0: included (AMD signature checked)"));
-        bool off = exists && ModInstaller.IsEmergencyDisabled(dir);
         Set(_sEmerg, off ? Dot.Warn : Dot.Ok, off ? L.T("Аварийно отключён: при запуске игры мод не ставит хуков", "Emergency-disabled: the mod installs no hooks at game start")
                                                    : L.T("Аварийное отключение: нет", "Emergency disable: no"));
 
-        // actions
-        _primary.Text = !_info.Present ? L.T("Установить 0.6.0 Beta", "Install 0.6.0 Beta") : _info.IsCurrent ? L.T("Переустановить", "Reinstall") : L.T("Обновить до 0.6.0 Beta", "Update to 0.6.0 Beta");
+        // ---- cover: one main action + what the state means
+        _main = off && _info.Present ? Main.Enable : _info.IsCurrent && !damaged ? Main.Play : Main.Install;
+        _primary.Glyph = _main == Main.Play ? Theme.Glyph.Play : null;
+        _primary.Text = _main switch
+        {
+            Main.Enable => L.T("Включить мод", "Re-enable mod"),
+            Main.Play => L.T("Запустить игру", "Play"),
+            _ => !_info.Present ? L.T($"Установить {KnownBuilds.Current}", $"Install {KnownBuilds.Current}") : _info.IsCurrent ? L.T("Переустановить", "Reinstall") : L.T($"Обновить до {KnownBuilds.Current}", $"Update to {KnownBuilds.Current}"),
+        };
+        _primary.Enabled = !_busy && _main switch
+        {
+            Main.Enable => _info.Present,
+            Main.Play => sotf,
+            _ => sotf && _ctx.Current != null && rl != RedLoaderState.WrongVersion,
+        };
+        _second.Visible = _main == Main.Play && !_busy;
+        _second.Enabled = !_busy && sotf && _ctx.Current != null;
+        _tip.SetToolTip(_primary, _main == Main.Play ? L.T("Запуск через Steam", "Starts the game through Steam") : !sotf ? L.T("Сначала выберите папку игры", "Choose the game folder first")
+            : rl == RedLoaderState.WrongVersion ? L.T("Нужен RedLoader 0.8.x", "RedLoader 0.8.x is required") : "");
+
+        _noteLink.Visible = false;
+        if (_busy) Note(Dot.None, _busyWhat, Disp(_log.LastLine.TrimStart('-', ' ')));
+        else if (_result is { } r) Note(r.Dot, r.Title, r.Sub);
+        else if (!exists) Note(Dot.Warn, L.T("Укажите папку игры", "Choose the game folder"), L.T("«Найти» или «Изменить…» справа, в блоке «Готовность»", "\"Detect\" or \"Change…\" in the ready check on the right"));
+        else if (!sotf) Note(Dot.Error, L.T("Это не папка Sons of the Forest", "This is not the Sons of the Forest folder"), L.T("В ней нет SonsOfTheForest.exe", "It has no SonsOfTheForest.exe"));
+        else if (rl == RedLoaderState.WrongVersion) Note(Dot.Error, L.T($"Нужен RedLoader 0.8.x, установлен {_check!.RedLoaderVersion}", $"RedLoader 0.8.x is required, found {_check!.RedLoaderVersion}"),
+            L.T("Заменить можно справа, только по вашему решению", "You can replace it on the right, only if you choose"));
+        else if (off && _info.Present) Note(Dot.Warn, L.T("Мод аварийно отключён", "The mod is emergency-disabled"), L.T("При запуске игры он не ставит хуков", "It sets no hooks at game start"));
+        else if (damaged) Note(Dot.Error, L.T("Файлы мода повреждены", "Mod files are damaged"), L.T("«Восстановить» внизу заменит их", "\"Repair\" below replaces them"));
+        else if (!_info.Present && rl == RedLoaderState.Missing)
+            Note(Dot.Info, L.T("Сначала будет установлен RedLoader 0.8.6", "RedLoader 0.8.6 is installed first"), L.T("Загрузчик модов, официальный релиз с GitHub (LGPL-2.1)", "The mod loader, official GitHub release (LGPL-2.1)"));
+        else if (!_info.Present) Note(Dot.None, L.T($"Версия {KnownBuilds.Current}", $"Version {KnownBuilds.Current}"), L.T("Мод ещё не установлен", "The mod is not installed yet"));
+        else if (!_info.IsCurrent)
+        {
+            Note(Dot.None, L.T($"Установлена {_info.Version} ({SourceText()})", $"Installed: {_info.Version} ({SourceText()})"), L.T($"Новая версия {KnownBuilds.Current}", $"New version {KnownBuilds.Current}"));
+            _noteLink.Visible = true;
+        }
+        else Note(Dot.Ok, L.T($"Установлена {KnownBuilds.Current}", $"Installed: {KnownBuilds.Current}"), L.T("Режим меняется и в игре: Настройки > Графика", "The mode can also be changed in game: Options > Graphics"));
+
+        // ---- footer
         _emergency.Text = off ? L.T("Включить мод", "Re-enable mod") : L.T("Аварийно отключить", "Emergency disable");
-        _primary.Enabled = !_busy && sotf && _ctx.Current != null && rl != RedLoaderState.WrongVersion;
         _repair.Enabled = !_busy && _info.Manifest != null && _info.Source == "setup";
         _uninstall.Enabled = !_busy && _info.Present;
         _rollback.Enabled = !_busy && sotf && _ctx.Rollback != null && !_info.IsRollback && rl is RedLoaderState.Ok or RedLoaderState.UnknownVersion;
         _emergency.Enabled = !_busy && _info.Present;
-        foreach (var c in new Control[] { _browse, _detect, _rlInstall, _slPick, _lang }) c.Enabled = !_busy;
-        _path.Box.ReadOnly = _busy;
+        _details.Selected = _showDetails;
+        foreach (var c in new Control[] { _browse, _detect, _langRu, _langEn }) c.Enabled = !_busy;
         DoLayout();
         Invalidate(true);
     }
+
+    private void Note(Dot d, string title, string sub) { _note.Dot = d; _note.Text = title; _note.Sub = sub; _note.Invalidate(); }
+
+    /// <summary>Core texts are lower-case fragments ("проверено на …"); as a sentence of their own they start with a capital.</summary>
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..];
+
+    private static string ShortPath(string path, int max = 44)
+    {
+        if (path.Length <= max) return path;
+        var parts = path.Split('\\');
+        return parts.Length < 3 ? "…" + path[^(max - 1)..] : parts[0] + "\\" + parts[1] + "\\…\\" + parts[^1];
+    }
+
+    private static string Plural(long n, string one, string few, string many)
+    {
+        n = Math.Abs(n) % 100; var n1 = n % 10;
+        if (n > 10 && n < 20) return many;
+        if (n1 > 1 && n1 < 5) return few;
+        return n1 == 1 ? one : many;
+    }
+
+    private static string FgName(string fg) => fg switch { "DLSSG" => "NVIDIA DLSS", "FSR" => "AMD FSR", _ => L.T("выкл.", "off") };
+    private static string MulName(string m) => m == "auto" ? L.T("авто", "auto") : "×" + m;
 
     private string SourceText() => _info.Source switch
     {
         "setup" => L.T("этим установщиком", "by this setup"),
         "install.ps1" => L.T("скриптом install.ps1", "by install.ps1"),
-        "switcher" => L.T("переключателем 0.6 (.devbuild)", "by the 0.6 switcher (.devbuild)"),
-        _ => L.T("вручную, без манифеста", "manually, no manifest"),
+        "switcher" => L.T("переключателем 0.6", "by the 0.6 switcher"),
+        _ => L.T("вручную", "manually"),
     };
 
-    private void Set(StatusLine s, Dot d, string text) { s.Dot = d; s.Text = Disp(text); }
+    private void Set(StatusLine s, Dot d, string text, string sub = "") { s.Dot = d; s.Text = Disp(text); s.Sub = Disp(sub); s.Invalidate(); }
 
-    private void Choose(string fg) { _fg = fg; _touched = true; RefreshState(); }
+    private void Choose(string fg) { _fg = fg; _touched = true; _result = null; RefreshView(); }
 
     // ------------------------------------------------------------------ actions
     private void Detect(bool verbose)
     {
         var games = GameLocator.FindGames();
-        if (games.Count == 0) { Log(L.T("Игра не найдена в библиотеках Steam — укажите папку кнопкой «Обзор…»", "Game not found in the Steam libraries — choose the folder with \"Browse…\"")); return; }
+        if (games.Count == 0) { Log(L.T("Игра не найдена в библиотеках Steam — укажите папку кнопкой «Изменить…»", "Game not found in the Steam libraries — choose the folder with \"Change…\"")); RefreshState(); return; }
         GameDir = games[0];
+        _result = null;
         Log(L.T("Найдено (Steam): ", "Found (Steam): ") + string.Join("; ", games));
         RefreshState();
     }
@@ -352,7 +525,7 @@ internal sealed class MainForm : Form
     private void Browse()
     {
         using var dlg = new FolderBrowserDialog { Description = L.T("Папка Sons of the Forest", "Sons of the Forest folder"), UseDescriptionForTitle = true, SelectedPath = GameDir };
-        if (dlg.ShowDialog(this) == DialogResult.OK) { GameDir = dlg.SelectedPath; RefreshState(); }
+        if (dlg.ShowDialog(this) == DialogResult.OK) { GameDir = dlg.SelectedPath; _result = null; RefreshState(); }
     }
 
     private void PickStreamline()
@@ -374,35 +547,38 @@ internal sealed class MainForm : Form
         RefreshState();
     }
 
+    private void LaunchGame()
+    {
+        try { Process.Start(new ProcessStartInfo("steam://rungameid/1326470") { UseShellExecute = true }); }
+        catch (Exception e) { Log(L.T("Не удалось запустить через Steam: ", "Could not start through Steam: ") + e.Message); DarkDialog.Error(this, L.T("Steam не запустил игру", "Steam did not start the game"), e.Message); }
+    }
+
     private void Install(Variant v)
     {
         var dir = GameDir;
         bool needRl = _check?.RedLoader == RedLoaderState.Missing;
-        if (needRl && !DarkDialog.Ask(this, "RedLoader 0.8.6",
-                L.T("Для мода нужен загрузчик модов RedLoader 0.8.6 (LGPL-2.1). Скачать официальный релиз с github.com/ToniMacaroni/RedLoader (~35 МБ, SHA-256 проверяется) и установить в папку игры?\n\n",
-                    "The mod needs the RedLoader 0.8.6 mod loader (LGPL-2.1). Download the official release from github.com/ToniMacaroni/RedLoader (~35 MB, SHA-256 checked) and install it into the game folder?\n\n")
-                + L.T(RedLoaderSetup.FirstStartNote), L.T("Скачать и установить", "Download and install"), L.T("Отмена", "Cancel"))) return;
-        if (v == Variant.Rollback051 && !DarkDialog.Ask(this, L.T("Откат на 0.5.1", "Roll back to 0.5.1"),
-                L.T("Вернуть предыдущую версию 0.5.1 (только NVIDIA DLSS, без AMD FSR)? Ваш файл настроек сохранится; FSR будет заменён на «Выкл.». Резервная копия текущих файлов — в SotfPerfOverhaul.backup.",
-                    "Return to the previous version 0.5.1 (NVIDIA DLSS only, no AMD FSR)? Your settings file is kept; FSR becomes Off. A backup of the current files goes to SotfPerfOverhaul.backup."),
-                L.T("Откатить", "Roll back"), L.T("Отмена", "Cancel"))) return;
+        if (needRl && !Ask(Dialogs.RedLoaderMissing())) return;
+        if (v == Variant.Rollback051 && !Ask(Dialogs.Rollback())) return;
         var o = new InstallOptions
         {
             GameDir = dir, Variant = v, StreamlineSource = _slSource, WantStreamline = _dlss.Available,
             FrameGeneration = _fg, FrameMultiplier = _mul, ApplySettings = _touched || !_info.Present,
             ConfirmNvidiaDownload = ConfirmNvidiaDownload,
         };
-        Run(v == Variant.Rollback051 ? L.T("Откат на 0.5.1", "Roll back to 0.5.1") : _primary.Text, i =>
+        var what = v == Variant.Rollback051 ? L.T("Откат на 0.5.1", "Roll back to 0.5.1")
+                 : !_info.Present ? L.T("Установка", "Installing") : _info.IsCurrent ? L.T("Переустановка", "Reinstalling") : L.T("Обновление", "Updating");
+        Run(what, i =>
         {
             if (needRl) InstallRedLoader(dir, allowReplace: false);
             var r = i.Install(o);
             _slFailure = r.DlssAvailable || !_dlss.Available ? null : r.DlssReason;
             _touched = false;
-            Ui(() => DarkDialog.Info(this, L.T("Готово", "Done"),
-                L.T($"Установлена версия {r.Version}. Генерация кадров: {r.FrameGeneration}. NVIDIA DLSS: {(r.DlssAvailable ? "доступен" : "недоступен")}.",
-                    $"Installed {r.Version}. Frame generation: {r.FrameGeneration}. NVIDIA DLSS: {(r.DlssAvailable ? "available" : "unavailable")}.")
-                + (r.DlssReason != null && _dlss.Available ? "\n\n" + L.T(r.DlssReason) : "")
-                + L.T("\n\nВ игре: Настройки > Графика > ГЕНЕРАЦИЯ КАДРОВ.", "\n\nIn game: Options > Graphics > FRAME GENERATION.")));
+            _result = (r.DlssReason != null && _dlss.Available ? Dot.Warn : Dot.Ok,
+                L.T($"Установлена {r.Version}", $"Installed: {r.Version}"),
+                L.T($"Генерация кадров: {FgName(r.FrameGeneration)}. NVIDIA DLSS {(r.DlssAvailable ? "доступен" : "недоступен")}.",
+                    $"Frame generation: {FgName(r.FrameGeneration)}. NVIDIA DLSS {(r.DlssAvailable ? "available" : "unavailable")}."));
+            if (r.DlssReason != null && _dlss.Available)   // the one result that needs the user's attention gets a dialog
+                Ui(() => DarkDialog.Info(this, L.T("Готово, но без NVIDIA DLSS", "Done, but without NVIDIA DLSS"), Theme.Pretty(L.T(r.DlssReason))));
         });
     }
 
@@ -415,7 +591,11 @@ internal sealed class MainForm : Form
             : L.T("Скачать официальный RedLoader 0.8.6 (LGPL-2.1) с github.com/ToniMacaroni/RedLoader и установить в папку игры?", "Download the official RedLoader 0.8.6 (LGPL-2.1) from github.com/ToniMacaroni/RedLoader and install it into the game folder?");
         if (!DarkDialog.Ask(this, "RedLoader 0.8.6", text + "\n\n" + L.T(RedLoaderSetup.FirstStartNote), replace ? L.T("Заменить", "Replace") : L.T("Установить", "Install"), L.T("Отмена", "Cancel"))) return;
         var dir = GameDir;
-        Run("RedLoader 0.8.6", _ => InstallRedLoader(dir, replace));
+        Run("RedLoader 0.8.6", _ =>
+        {
+            InstallRedLoader(dir, replace);
+            _result = (Dot.Ok, L.T("RedLoader 0.8.6 установлен", "RedLoader 0.8.6 installed"), L.T(RedLoaderSetup.FirstStartNote));
+        });
     }
 
     /// <summary>Background thread: download (or a local zip chosen after a failed download) + install.</summary>
@@ -426,14 +606,14 @@ internal sealed class MainForm : Form
         try
         {
             string zip;
-            try { zip = Downloads.DownloadRedLoader(temp, Log, v => Ui(() => _progress.Value = v)); }
+            try { zip = Downloads.DownloadRedLoader(temp, Log, v => Ui(() => SetProgress(v))); }
             catch (InstallerException e)
             {
                 Log("ОШИБКА / ERROR: " + e.Message);
                 string? local = null;
                 Ui(() =>
                 {
-                    if (!DarkDialog.Ask(this, "RedLoader 0.8.6", L.T("Загрузка не удалась: ", "Download failed: ") + e.Message +
+                    if (!DarkDialog.Ask(this, L.T("RedLoader 0.8.6 не загрузился", "RedLoader 0.8.6 did not download"), Theme.OneLanguage(e.Message) +
                             L.T("\n\nУказать скачанный ранее Redloader.zip (официальный релиз 0.8.6)?", "\n\nUse a previously downloaded Redloader.zip (official 0.8.6 release)?"),
                             L.T("Выбрать файл…", "Choose file…"), L.T("Отмена", "Cancel"))) return;
                     using var dlg = new OpenFileDialog { Filter = "Redloader.zip|*.zip" };
@@ -450,35 +630,69 @@ internal sealed class MainForm : Form
     {
         var o = new InstallOptions { GameDir = GameDir, StreamlineSource = _slSource, WantStreamline = _dlss.Available, FrameMultiplier = _mul,
                                      ConfirmNvidiaDownload = ConfirmNvidiaDownload };
-        Run(L.T("Восстановление", "Repair"), i =>
+        Run(L.T("Восстановление", "Repairing"), i =>
         {
             var r = i.Repair(o);
             _slFailure = r.DlssAvailable || !_dlss.Available ? null : r.DlssReason;
+            _result = (_slFailure != null ? Dot.Warn : Dot.Ok, L.T("Файлы мода проверены и восстановлены", "Mod files checked and repaired"),
+                _slFailure != null ? L.T(_slFailure) : L.T($"Заменено файлов: {r.Changed}", $"Files replaced: {r.Changed}"));
         });
     }
 
     private void Uninstall()
     {
-        if (!DarkDialog.Ask(this, L.T("Удаление", "Uninstall"),
-                L.T("Полностью удалить Sons of the Forest Performance Overhaul вместе с его настройками и резервными копиями установщика? RedLoader, другие моды, русская локализация, настройки графики (SonsGameSettings.cfg, AdvancedSettings.cfg) и сохранения не затрагиваются.",
-                    "Completely uninstall Sons of the Forest Performance Overhaul including its settings and the setup's backups? RedLoader, other mods, the Russian localization, graphics settings (SonsGameSettings.cfg, AdvancedSettings.cfg) and saves are not touched."),
-                L.T("Удалить", "Uninstall"), L.T("Отмена", "Cancel"))) return;
+        var u = Dialogs.Uninstall();
+        if (!DarkDialog.Ask(this, u.Title, u.Text, u.Yes, u.No, danger: true)) return;
         var d = GameDir;
-        Run(L.T("Удаление", "Uninstall"), i => i.Uninstall(d));
+        Run(L.T("Удаление", "Uninstalling"), i =>
+        {
+            i.Uninstall(d);
+            _result = (Dot.Ok, L.T("Мод удалён", "The mod is uninstalled"), L.T("RedLoader, другие моды и сохранения не затронуты", "RedLoader, other mods and saves are untouched"));
+        });
     }
 
     private void Emergency()
     {
         var d = GameDir;
-        if (ModInstaller.IsEmergencyDisabled(d)) Run(L.T("Включение мода", "Re-enable"), i => i.EmergencyEnable(d));
-        else Run(L.T("Аварийное отключение", "Emergency disable"), i => i.EmergencyDisable(d));
+        if (ModInstaller.IsEmergencyDisabled(d))
+            Run(L.T("Включение мода", "Re-enabling"), i => { i.EmergencyEnable(d); _result = (Dot.Ok, L.T("Мод снова включён", "The mod is enabled again"), L.T("Режим меняется и в игре: Настройки > Графика", "The mode can also be changed in game: Options > Graphics")); });
+        else
+            Run(L.T("Аварийное отключение", "Emergency disable"), i => { i.EmergencyDisable(d); _result = (Dot.Warn, L.T("Мод аварийно отключён", "The mod is emergency-disabled"), L.T("Файлы на месте; хуков при запуске игры нет", "Files stay; no hooks at game start")); });
     }
 
     /// <summary>Called by the installer on its worker thread right before NVIDIA files would be downloaded: the user must accept
     /// NVIDIA's license terms first (the texts are behind the "Licenses" button). Declined = nothing is downloaded, AMD FSR still works.</summary>
     private bool ConfirmNvidiaDownload() => (bool)Invoke(new Func<bool>(() =>
-        DarkDialog.Ask(this, L.T("Лицензия NVIDIA", "NVIDIA license"), L.T(ThirdParty.NvidiaLicenseNotice),
-            L.T("Принимаю, скачать", "Accept and download"), L.T("Не принимаю", "Decline"))));
+        Ask(Dialogs.NvidiaLicense())));
+
+    private bool Ask((string Title, string Text, string Yes, string No) d) => DarkDialog.Ask(this, d.Title, d.Text, d.Yes, d.No);
+
+    /// <summary>The texts of the setup's questions — shared by the window and the screenshot QA, so the pictures show the real dialogs.</summary>
+    internal static class Dialogs
+    {
+        public static (string Title, string Text, string Yes, string No) NvidiaLicense() =>
+            (L.T("Лицензия NVIDIA", "NVIDIA license"), L.T(ThirdParty.NvidiaLicenseNotice), L.T("Принимаю, скачать", "Accept and download"), L.T("Не принимаю", "Decline"));
+
+        public static (string Title, string Text, string Yes, string No) RedLoaderMissing() =>
+            (L.T("Нужен RedLoader 0.8.6", "RedLoader 0.8.6 is required"),
+             L.T("Для мода нужен загрузчик модов RedLoader 0.8.6 (LGPL-2.1). Скачать официальный релиз с github.com/ToniMacaroni/RedLoader (~35 МБ, SHA-256 проверяется) и установить в папку игры?\n\n",
+                 "The mod needs the RedLoader 0.8.6 mod loader (LGPL-2.1). Download the official release from github.com/ToniMacaroni/RedLoader (~35 MB, SHA-256 checked) and install it into the game folder?\n\n")
+             + L.T(RedLoaderSetup.FirstStartNote), L.T("Скачать и установить", "Download and install"), L.T("Отмена", "Cancel"));
+
+        public static (string Title, string Text, string Yes, string No) Rollback() =>
+            (L.T("Откатить на 0.5.1?", "Roll back to 0.5.1?"),
+             L.T("Вернуть предыдущую версию 0.5.1 (только NVIDIA DLSS, без AMD FSR)? Ваш файл настроек сохранится; FSR будет заменён на «Выкл.». Резервная копия текущих файлов — в SotfPerfOverhaul.backup.",
+                 "Return to the previous version 0.5.1 (NVIDIA DLSS only, no AMD FSR)? Your settings file is kept; FSR becomes Off. A backup of the current files goes to SotfPerfOverhaul.backup."),
+             L.T("Откатить", "Roll back"), L.T("Отмена", "Cancel"));
+
+        public static (string Title, string Text, string Yes, string No) Uninstall() =>
+            (L.T("Удалить Performance Overhaul?", "Uninstall Performance Overhaul?"),
+             L.T("Полностью удалить Sons of the Forest Performance Overhaul вместе с его настройками и резервными копиями установщика? RedLoader, другие моды, русская локализация, настройки графики (SonsGameSettings.cfg, AdvancedSettings.cfg) и сохранения не затрагиваются.",
+                 "Completely uninstall Sons of the Forest Performance Overhaul including its settings and the setup's backups? RedLoader, other mods, the Russian localization, graphics settings (SonsGameSettings.cfg, AdvancedSettings.cfg) and saves are not touched."),
+             L.T("Удалить", "Uninstall"), L.T("Отмена", "Cancel"));
+
+        public static (string Title, string Text) Failed(string what, string message) => (what + L.T(": не выполнено", ": not done"), Theme.OneLanguage(message));
+    }
 
     private void ShowDocs(bool licenses)
     {
@@ -494,28 +708,42 @@ internal sealed class MainForm : Form
         v.ShowDialog(this);
     }
 
+    private void SetProgress(double v)
+    {
+        _primary.Value = v;
+        _primary.BusyText = v >= 0 ? $"{_busyWhat}… {Math.Clamp(v, 0, 1) * 100:0}{L.T(" %", "%")}" : _busyWhat + "…";
+    }
+
     private async void Run(string what, Action<ModInstaller> op)
     {
-        _busy = true; _progress.Busy = true; RefreshState();
+        _busy = true; _busyWhat = what; _result = null;
+        _primary.Busy = true; SetProgress(-1);
+        RefreshState();
         Log($"--- {what} ---");
         try
         {
             var inst = _ctx.Installer(Log);
-            inst.Progress = v => Ui(() => _progress.Value = v);
+            inst.Progress = v => Ui(() => SetProgress(v));
             await Task.Run(() => op(inst));
         }
         catch (InstallerException e)
         {
             Log("ОШИБКА / ERROR: " + e.Message);
+            _result = (Dot.Error, what + L.T(": не выполнено", ": not done"), Theme.OneLanguage(e.Message));
             if (e.Code == "not-writable" && DarkDialog.Ask(this, L.T("Нет прав на запись", "No write access"),
                     L.T("Папка игры защищена от записи (например, Program Files). Перезапустить установщик от имени администратора?",
                         "The game folder is write-protected (e.g. Program Files). Restart the setup as administrator?"),
                     L.T("Перезапустить", "Restart"), L.T("Отмена", "Cancel")))
                 RestartAsAdmin();
-            else DarkDialog.Info(this, what, e.Message);
+            else { var f = Dialogs.Failed(what, e.Message); DarkDialog.Error(this, f.Title, f.Text); }
         }
-        catch (Exception e) { Log("ОШИБКА / ERROR: " + e); DarkDialog.Info(this, what, e.Message); }
-        finally { _busy = false; _progress.Busy = false; RefreshState(); }
+        catch (Exception e)
+        {
+            Log("ОШИБКА / ERROR: " + e);
+            _result = (Dot.Error, what + L.T(": ошибка", ": error"), e.Message);
+            DarkDialog.Error(this, what + L.T(": ошибка", ": error"), e.Message);
+        }
+        finally { _busy = false; _primary.Busy = false; RefreshState(); }
     }
 
     private void RestartAsAdmin()
@@ -533,6 +761,7 @@ internal sealed class MainForm : Form
         if (IsDisposed) return;
         if (InvokeRequired) { BeginInvoke(new Action(() => Log(line))); return; }
         _log.Add(Disp(line));
+        if (_busy && !line.StartsWith("---")) { Note(Dot.None, _busyWhat, Disp(line.Trim())); }
     }
 
     private void Ui(Action a) { if (InvokeRequired) Invoke(a); else a(); }
@@ -542,4 +771,17 @@ internal sealed class MainForm : Form
     internal void Select(string fg, string mul) { _fg = fg; _mul = mul; _touched = true; RefreshState(); }
     internal ModInstaller NewInstaller() => _ctx.Installer(Log);
     internal TechState Dlss => _dlss;
+    internal void QaRefreshView() => RefreshView();
+    internal void ShowDetails(bool on) { _showDetails = on; RefreshView(); }
+    internal void SetResult(Dot d, string title, string sub) { _result = (d, title, sub); RefreshState(); }
+
+    /// <summary>Screenshot mode: the window as it looks in the middle of an operation (nothing runs).</summary>
+    internal void PreviewBusy(string what, double value, string logLine)
+    {
+        _busy = true; _busyWhat = what; _primary.Busy = true;
+        RefreshState();
+        SetProgress(value);
+        Note(Dot.None, what, logLine);
+        DoLayout();
+    }
 }

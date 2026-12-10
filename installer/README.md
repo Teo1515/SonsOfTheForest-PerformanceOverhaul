@@ -12,7 +12,7 @@ The user-facing documentation is `docs\README_RU.md` and `docs\README_EN.md`. Bo
 ## Build
 
 ```bat
-powershell -ExecutionPolicy Bypass -File installer\make_package.ps1 [-Version 0.6.0-beta.1] [-Offline] [-NoScreenshots]
+powershell -ExecutionPolicy Bypass -File installer\make_package.ps1 [-Version 0.6.0-beta.3] [-Offline] [-NoScreenshots]
 ```
 
 The script does three things:
@@ -58,8 +58,11 @@ by `Assets\make_icon.py` (PIL). `PathMap` keeps local build paths out of the emb
   - Hermetic: the games are fake and live under `Игры Steam\...\Sons Of The Forest Тест`.
   - Includes a fake LocalLow save, simulated GPUs, and a local HTTP test server with Range, no-Range and redirect modes.
   - `--online` adds the one real download of the official assets.
-- `--screenshot <dir>`: 8 PNGs (RU and EN × RTX 4090 / AMD / RedLoader missing / offline). It draws only the setup's own window
-  (DrawToBitmap) and shows a neutral example game path.
+- `--screenshot <dir> [--qa] [--no-cover]`: 14 PNGs (RU and EN × RTX 4090 / AMD / RedLoader missing / offline / progress /
+  details / done). It draws only the setup's own windows (never the desktop), never activates them, and shows a neutral example
+  game path. `--qa` adds every screen and dialog at 100/125/150/200 % scaling, a sheet of control states, the window frame and
+  timings. `--no-cover` renders without the game's artwork (the cover art is read at run time from the user's own Steam library
+  cache and is never embedded) — used for the release folder and for public pages.
 - Hidden test switches (never environment variables): `--test-url-streamline`, `--test-url-redloader`, `--simulate-gpu "Name|vendorHex|vramMB;..."`,
   `--simulate-hags`, `--lang ru|en`, `--game <dir>`.
 
@@ -68,5 +71,5 @@ by `Assets\make_icon.py` (PIL). `PathMap` keeps local build paths out of the emb
 | Location | Contents |
 |---|---|
 | `Core\` (no WinForms) | `GameLocator`, `Authenticode`, `Package` (+ `ThirdParty`, `StreamlineSdk`, `KnownBuilds`), `Manifest` (+ `ModConfig`), `Transaction`, `ModInstaller`, `Net` (`Downloads`, `HttpRangeStream`), `RedLoaderSetup`, `Gpu`, `Setup` (`SetupContext`, `StatusReport`) |
-| `Ui\` | Theme and the owner-drawn widgets |
+| `Ui\` | Design «Showcase»: `Theme` (palette, fonts per DPI, icons, cover art from the Steam cache) and the owner-drawn widgets (cover, main button with progress, mode list, status rows, dialogs) |
 | top level | `MainForm.cs`, `Cli.cs`, `SelfTest.cs`, `Screenshots.cs`, `Program.cs` |

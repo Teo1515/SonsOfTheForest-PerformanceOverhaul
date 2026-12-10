@@ -5,7 +5,8 @@ PC: NVIDIA GeForce RTX 4090, Intel Core i9-13900K, Windows 11, 2560×1440 border
 ferns, trees), 120 s captures. Engine frame times: main-thread timestamps (test-kit mod, no hooks); displayed frames: frame
 statistics of the presenting swapchain; latency: NVIDIA Reflex reports (simulation start → present), available in DLSS mode only;
 memory: Windows performance data (no admin rights). Only runs where the game window really had the foreground were counted.
-Measured with 0.6.0 (same rendering path as 0.6.0-beta.2) and 0.5.0/0.5.1; the release build 0.6.0-beta.2 was re-checked below.
+Measured with 0.6.0 (same rendering path as 0.6.0-beta.2 / beta.3) and 0.5.0/0.5.1; the release builds were re-checked in
+[TEST_REPORT_0.6.0-beta.2.md](TEST_REPORT_0.6.0-beta.2.md) and [TEST_REPORT_0.6.0-beta.3.md](TEST_REPORT_0.6.0-beta.3.md).
 
 ## Off vs AMD FSR vs NVIDIA DLSS (static camera, window in focus)
 | Mode / Режим | Engine FPS avg / 1% low | Frame time p50 / p99 / p99.9 / max, ms | **Displayed FPS** | Latency (Reflex) | GPU memory |

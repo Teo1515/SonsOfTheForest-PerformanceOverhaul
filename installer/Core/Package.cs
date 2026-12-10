@@ -234,18 +234,19 @@ public static class StreamlineSdk
 /// <summary>Builds of this mod known by the SHA-256 of their patcher DLL (version detection without a manifest).</summary>
 public static class KnownBuilds
 {
-    public const string Current = "0.6.0-beta.2", Rollback = "0.5.1";
+    public const string Current = "0.6.0-beta.3", Rollback = "0.5.1";
     private static readonly Dictionary<string, string> Preload = new(StringComparer.OrdinalIgnoreCase)
     {
         ["bde83518131357c909bf9000b8feb64122c888f4899ea91162f8e0e6c78b689f"] = "0.5.0-alpha",
         ["d6389a2299966f86c6c6a6cfd58ee591282e85bc7a04bcdf178152a8f166c81c"] = "0.5.1-alpha",
         ["2c92f63644ee22af9073e22fb540b4269db50d5ac22360adf547f7d4529ef2c1"] = "0.6.0-dev.1",
         ["7b29ddd0ab46ddf36a89ae21ca12ff32fc81406b3f2c293805025dcf14cbc3a8"] = "0.6.0-beta.1",
+        ["ed19bb096f445f0e51563d27c8e6b583f639e7b8109e4cfefd8324e88094d8f4"] = "0.6.0-beta.2",
         [PreloadCurrentSha] = Current,
         [PreloadRollbackSha] = Rollback,
     };
     // the two builds embedded in this setup (pinned again by make_package.ps1 and checked by the self-test)
-    public const string PreloadCurrentSha = "ed19bb096f445f0e51563d27c8e6b583f639e7b8109e4cfefd8324e88094d8f4", PreloadRollbackSha = "8be94d21d16d7ca439ef2761bc0b90b9550106fa3e62181ecfe17a6578b14e23";
+    public const string PreloadCurrentSha = "e3c13733296d618d1cd8458059723b3756bfa8739dafac9d6a190c9c14559633", PreloadRollbackSha = "8be94d21d16d7ca439ef2761bc0b90b9550106fa3e62181ecfe17a6578b14e23";
 
     public static string? ByPreloadHash(string sha) => Preload.TryGetValue(sha, out var v) ? v : null;
 

@@ -19,9 +19,9 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/download/v0.6.0-beta.2/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.2.zip"><img src="docs/assets/download_ru.svg" width="420" alt="СКАЧАТЬ v0.6.0 Beta (ZIP)"></a>
+  <a href="../../releases/download/v0.6.0-beta.3/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.3.zip"><img src="docs/assets/download_ru.svg" width="420" alt="СКАЧАТЬ v0.6.0 Beta (ZIP)"></a>
   &nbsp;
-  <a href="../../releases/tag/v0.6.0-beta.2"><img src="docs/assets/release_ru.svg" width="420" alt="Все файлы релиза"></a>
+  <a href="../../releases/tag/v0.6.0-beta.3"><img src="docs/assets/release_ru.svg" width="420" alt="Все файлы релиза"></a>
 </p>
 
 <h4 align="center">
@@ -70,11 +70,11 @@ Streamline (DLSS-G) или AMD FSR вставляют сгенерированн
 Для NVIDIA DLSS: GeForce RTX 40/50, актуальный драйвер NVIDIA и включённое *аппаратное ускорение планирования GPU*
 (*Параметры → Система → Дисплей → Графика*). Для AMD FSR: любая видеокарта с DirectX 12.
 
-1. **Скачайте** [`SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.2.zip`](../../releases/download/v0.6.0-beta.2/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.2.zip) и распакуйте в любую папку.
+1. **Скачайте** [`SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.3.zip`](../../releases/download/v0.6.0-beta.3/SonsOfTheForest-PerformanceOverhaul-v0.6.0-beta.3.zip) и распакуйте в любую папку.
 2. **Закройте игру** и запустите **`SonsOfTheForestPerformanceOverhaul_Setup.exe`** (права администратора не нужны).
    Если Windows покажет *«Система Windows защитила ваш компьютер»* — нажмите **Подробнее → Выполнить в любом случае**:
    бета не подписана сертификатом. Файл можно сверить с `SHA256SUMS.txt`.
-3. Установщик **сам найдёт игру в Steam**. Если не нашёл — нажмите **Обзор…** и укажите папку игры (где лежит `SonsOfTheForest.exe`).
+3. Установщик **сам найдёт игру в Steam**. Если не нашёл — нажмите **Изменить…** в панели «Готовность» и укажите папку игры (где лежит `SonsOfTheForest.exe`).
 4. Проверяется **RedLoader** (загрузчик модов). Если его нет, установщик предложит поставить официальный релиз RedLoader 0.8.6
    (LGPL-2.1, проверка SHA-256).
 5. Установщик **определит видеокарту** и покажет, что она поддерживает. Выберите **NVIDIA DLSS**, **AMD FSR** или **Выкл.** —
@@ -85,8 +85,21 @@ Streamline (DLSS-G) или AMD FSR вставляют сгенерированн
 7. **Запускайте игру через Steam как обычно.** Первый запуск после установки RedLoader идёт дольше (он один раз готовит игру).
 
 <p align="center">
-  <img src="release_assets/screenshots/installer_ru_rtx4090.png" width="640" alt="Установщик">
+  <img src="release_assets/screenshots/installer_ru_rtx4090.png" width="760" alt="Установщик: обновление до 0.6.0-beta.3 на RTX 4090">
 </p>
+
+<details>
+<summary><b>Другие экраны установщика</b></summary>
+<p align="center">
+  <img src="release_assets/screenshots/installer_ru_progress.png" width="49%" alt="Обновление: прогресс внутри главной кнопки">
+  <img src="release_assets/screenshots/installer_ru_done.png" width="49%" alt="Готово: главная кнопка запускает игру через Steam">
+  <img src="release_assets/screenshots/installer_ru_amd_gpu.png" width="49%" alt="Видеокарта AMD: NVIDIA DLSS заблокирован с причиной, AMD FSR доступен">
+  <img src="release_assets/screenshots/installer_ru_redloader_missing.png" width="49%" alt="Нет RedLoader: он будет установлен первым">
+  <img src="release_assets/screenshots/installer_ru_details.png" width="49%" alt="Подробности: компоненты и журнал">
+  <img src="release_assets/screenshots/installer_ru_offline.png" width="49%" alt="Нет интернета: AMD FSR установлен, NVIDIA Streamline можно добавить позже">
+</p>
+<p align="center"><sub>На вашем компьютере вверху окна — арт игры из вашей собственной библиотеки Steam; на этих снимках — собственная обложка установщика.</sub></p>
+</details>
 
 <details>
 <summary><b>Установка без окна (командная строка)</b></summary>
@@ -170,6 +183,8 @@ GeForce RTX 4090 · i9-13900K · 2560×1440 · одна и та же лесна�
 NVIDIA DLSS 94,4 → **188,8** (×2,00) · AMD FSR 93,2 → **186,4** (×2,00); поворот камеры: Выкл. 77,8 · DLSS 78,8 → 157,6 · FSR 77,9 → 155,8.
 На экране = кадры движка × измеренное соотношение показов (ровно 2,00). В этой сцене, упирающейся в процессор, генерация не отнимает
 кадров движка. Задержка NVIDIA Reflex: 13,1 мс (замер на 0.6.0-beta.1, код вывода тот же).
+**0.6.0-beta.3** (новый установщик, тот же код генерации кадров) перепроверена: NVIDIA DLSS 95,3 → **190,6** (×2,00), поворот камеры
+79,3 → 158,6; AMD FSR ×2,00.
 
 <details>
 <summary><b>Исправление микрофризов (0.5.1)</b></summary>
@@ -181,7 +196,7 @@ NVIDIA DLSS 94,4 → **188,8** (×2,00) · AMD FSR 93,2 → **186,4** (×2,00); 
 </p>
 </details>
 
-Все цифры и методика замеров: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) · полный отчёт о тестировании релиза: [docs/TEST_REPORT_0.6.0-beta.2.md](docs/TEST_REPORT_0.6.0-beta.2.md).
+Все цифры и методика замеров: [docs/BENCHMARKS.md](docs/BENCHMARKS.md) · полный отчёт о тестировании релиза: [docs/TEST_REPORT_0.6.0-beta.3.md](docs/TEST_REPORT_0.6.0-beta.3.md) (предыдущий: [beta.2](docs/TEST_REPORT_0.6.0-beta.2.md)).
 
 ---
 
@@ -251,8 +266,8 @@ NVIDIA DLSS 94,4 → **188,8** (×2,00) · AMD FSR 93,2 → **186,4** (×2,00); 
 <details>
 <summary><b>Установщик не смог скачать NVIDIA Streamline (нет интернета / GitHub заблокирован).</b></summary>
 
-AMD FSR всё равно установится и будет работать. Нажмите **Восстановить** позже, когда появится интернет, или *Указать локальный
-Streamline SDK* и выберите официальный `streamline-sdk-v2.14.16.zip` с github.com/NVIDIA-RTX/Streamline.
+AMD FSR всё равно установится и будет работать. Нажмите **Восстановить** позже, когда появится интернет, или откройте **Подробности → Указать скачанный
+Streamline SDK…** и выберите официальный `streamline-sdk-v2.14.16.zip` с github.com/NVIDIA-RTX/Streamline.
 </details>
 
 <details>

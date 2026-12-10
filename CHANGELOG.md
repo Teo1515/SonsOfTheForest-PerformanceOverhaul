@@ -2,6 +2,33 @@
 
 Author: **TEO**. Legend: 🟢 Added · 🟡 Fixed / changed · 🔴 Removed
 
+## v0.6.0-beta.3 — new setup design (2026-12-10)
+**English**
+🟢 New setup design «Showcase»: one main button with the progress inside it, the three modes as large words, a **Ready check** panel (game, RedLoader, graphics card, HAGS, mod files) and a maintenance bar that is always visible (Repair · Emergency disable · Roll back to 0.5.1 · Uninstall… · Details).
+🟢 The cover shows the game's artwork from **your own Steam library** (read at run time, never bundled); without it the setup draws its own cover.
+🟢 After installing, the main button becomes **Play** (starts the game through Steam), with **Reinstall** next to it.
+🟢 Keyboard: Tab in reading order, Enter = main button, visible focus frame; dialogs focus the safe answer.
+🟢 Dark title bar matching the window on Windows 11; subtle hover transitions (off when Windows animations are off).
+🟡 Sharp at every Windows scaling: fonts and sizes follow the window's DPI (checked at 100 / 125 / 150 / 200 %) and are rebuilt when the window moves to another monitor.
+🟡 Faster: clicking a mode, multiplier, language or *Details* no longer re-reads and re-hashes the mod files.
+🟡 Dialogs (NVIDIA license, RedLoader missing, uninstall, roll back, errors) have the title inside the window and an error icon; *Uninstall* is no longer styled as the main action. Messages are shown in the interface language only.
+🟡 Changing the mode of an installed mod: pick it → **Apply** (enabled only after a change). Locked options show a lock and the reason.
+🟡 The mod itself is unchanged: Frame Generation code is identical to 0.6.0-beta.2 (same FrameGen DLL); only the version number of the Preload changed. A 0.6.0-beta.2 install is recognized and updated in place; rollback to 0.5.1 stays.
+🔴 The old card layout of the setup window.
+
+**Русский**
+🟢 Новый дизайн установщика «Витрина»: одна главная кнопка с прогрессом внутри, три режима крупными словами, панель **«Готовность»** (игра, RedLoader, видеокарта, HAGS, файлы мода) и всегда видимая панель обслуживания (Восстановить · Аварийно отключить · Откатить на 0.5.1 · Удалить… · Подробности).
+🟢 На обложке — арт игры из **вашей собственной библиотеки Steam** (читается во время работы, в установщик не входит); без него установщик рисует собственную обложку.
+🟢 После установки главная кнопка — **«Запустить игру»** (через Steam), рядом **«Переустановить»**.
+🟢 Клавиатура: Tab по порядку чтения, Enter — главная кнопка, видимая рамка фокуса; в диалогах фокус на безопасном ответе.
+🟢 Тёмный заголовок окна в цвет установщика (Windows 11); мягкая подсветка при наведении (выключается вместе с анимацией Windows).
+🟡 Чёткость при любом масштабе Windows: шрифты и размеры следуют DPI окна (проверено при 100 / 125 / 150 / 200 %) и пересчитываются при переносе окна на другой монитор.
+🟡 Быстрее: клик по режиму, множителю, языку или «Подробностям» больше не перечитывает и не перехэширует файлы мода.
+🟡 Диалоги (лицензия NVIDIA, нет RedLoader, удаление, откат, ошибки) — с заголовком внутри окна и значком ошибки; «Удалить» больше не оформлено как главное действие. Сообщения показываются только на языке интерфейса.
+🟡 Смена режима установленного мода: выбрать → **«Применить»** (активна только после изменения). Недоступные варианты отмечены замком и причиной.
+🟡 Сам мод не изменён: код Frame Generation идентичен 0.6.0-beta.2 (тот же FrameGen DLL), у Preload изменился только номер версии. Установка 0.6.0-beta.2 распознаётся и обновляется на месте; откат на 0.5.1 сохранён.
+🔴 Старая карточная раскладка окна установщика.
+
 ## v0.6.0-beta.2 — Public Release Candidate (2026-12-09)
 **English**
 🟢 MIT license for the mod's own source code (author TEO); third-party components keep their own licenses (THIRD_PARTY_NOTICES.md).

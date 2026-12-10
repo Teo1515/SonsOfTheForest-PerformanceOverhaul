@@ -1,4 +1,4 @@
-# Sons of the Forest Performance Overhaul — v0.6.0 Beta (0.6.0-beta.2)
+# Sons of the Forest Performance Overhaul — v0.6.0 Beta (0.6.0-beta.3)
 
 Author: TEO. This is an unofficial mod that adds frame generation to Sons of the Forest:
 **NVIDIA DLSS Frame Generation** and **AMD FSR Frame Generation**. The game keeps rendering with D3D11. The mod hands each
@@ -7,8 +7,9 @@ finished frame to its own D3D12 output, where the generated frames are inserted.
 ## Install
 1. Close the game.
 2. Run `SonsOfTheForestPerformanceOverhaul_Setup.exe`. It needs no admin rights and no .NET install.
-3. The setup finds the game through Steam. If it doesn't, use "Browse…".
-4. Choose a frame generation mode (Off / NVIDIA DLSS / AMD FSR) and the multiplier, then click "Install" (or "Update").
+3. The setup finds the game through Steam. If it doesn't, click "Change…" in the "Ready check" panel.
+4. Choose a frame generation mode (Off / NVIDIA DLSS / AMD FSR) and the multiplier, then click the main button ("Install" or "Update to …"; the progress is shown inside it).
+   Afterwards it becomes "Play" (starts the game through Steam).
 5. In the game: **Options → Graphics → FRAME GENERATION**.
 
 ## Requirements
@@ -22,7 +23,7 @@ finished frame to its own D3D12 output, where the generated frames are inserted.
     GPU scheduling (HAGS) turned on.
   - The NVIDIA Streamline 2.14.16 DLLs are not bundled (NVIDIA license). The setup tries these sources in order:
     1. The DLLs already in the game, if they pass the checks.
-    2. Your local SDK (zip or folder).
+    2. Your local SDK (zip or folder): "Details" → "Use a downloaded Streamline SDK…".
     3. A download from the official github.com/NVIDIA-RTX/Streamline release. Only the ~8 MB it needs are fetched, and **only after you
        accept NVIDIA's license terms** (NVIDIA RTX SDKs License, NVIDIA Reflex SDK License, MIT for Streamline; texts: "Licenses" button).
   - Every DLL must match its pinned SHA-256 and carry a valid NVIDIA signature.

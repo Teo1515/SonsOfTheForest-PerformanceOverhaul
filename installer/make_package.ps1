@@ -1,15 +1,15 @@
 # Sons of the Forest Performance Overhaul - builds the portable setup (one EXE, payload embedded).
-#   powershell -ExecutionPolicy Bypass -File installer\make_package.ps1 [-Version 0.6.0-beta.2] [-Offline] [-NoScreenshots]
+#   powershell -ExecutionPolicy Bypass -File installer\make_package.ps1 [-Version 0.6.0-beta.3] [-Offline] [-NoScreenshots]
 #
 # 1. Stages installer\payload\ (git-ignored) from VERIFIED inputs (every file checked against the hashes pinned below):
-#      current\      0.6.0-beta.2: build\release\0.6.0-beta.2\{preload,framegen} (release build, no developer code) + AMD FSR SDK 2.4.0 signed DLLs + licenses
+#      current\      0.6.0-beta.3: build\release\0.6.0-beta.3\{preload,framegen} (release build, no developer code) + AMD FSR SDK 2.4.0 signed DLLs + licenses
 #      rollback051\  0.5.1 public rebuild: build\release\0.5.1-public\{preload,framegen} (tag v0.5.1-public) + licenses
 #    each with payload\ (game-relative layout), VERSION.txt and SHA256SUMS.txt (checked by the setup before installing).
 #    NVIDIA Streamline DLLs are NEVER staged (NVIDIA RTX SDK license): the setup acquires them at install time.
 # 2. dotnet publish (.NET 10 SDK: build\dotnet10\dotnet.exe if present, else dotnet on PATH) -> dist\SotfPerfOverhaul-<Version>\SonsOfTheForestPerformanceOverhaul_Setup.exe (single self-contained file).
 # 3. README_RU.md / README_EN.md, screenshots\ (setup --screenshot: own window only), SHA256SUMS.txt.
 param(
-    [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z.\-]*$')][string]$Version = '0.6.0-beta.2',
+    [ValidatePattern('^[0-9A-Za-z][0-9A-Za-z.\-]*$')][string]$Version = '0.6.0-beta.3',
     [switch]$Offline,         # restore only from the local NuGet cache (%USERPROFILE%\.nuget\packages)
     [switch]$NoScreenshots
 )
@@ -38,7 +38,7 @@ function Sums($dir) {   # "<sha256> *./path" for every file under $dir except SH
 
 # ---------------------------------------------------------------- pinned inputs
 $pin = @{
-    Preload060 = 'ed19bb096f445f0e51563d27c8e6b583f639e7b8109e4cfefd8324e88094d8f4'
+    Preload060 = 'e3c13733296d618d1cd8458059723b3756bfa8739dafac9d6a190c9c14559633'
     FrameGen060 = 'e8842defbee1e8cd7d9deac46a0456de1494513d6bfa1776e254db12c993f0df'
     Manifest060 = 'ac5f95329a3efc76a5761c7b26cee26d75936dad5d51c49ab81d6cc6a8113175'
     Preload051 = '8be94d21d16d7ca439ef2761bc0b90b9550106fa3e62181ecfe17a6578b14e23'
@@ -106,7 +106,7 @@ if ($extra) { Fail "unexpected files next to the EXE (must be a single file): $(
 
 Copy-Item (Join-Path $PSScriptRoot 'docs\README_RU.md'), (Join-Path $PSScriptRoot 'docs\README_EN.md') $out
 if (-not $NoScreenshots) {
-    $p = Start-Process -FilePath $exe -ArgumentList @('--screenshot', "`"$(Join-Path $out 'screenshots')`"") -Wait -PassThru
+    $p = Start-Process -FilePath $exe -ArgumentList @('--screenshot', "`"$(Join-Path $out 'screenshots')`"", '--no-cover') -Wait -PassThru
     if ($p.ExitCode -ne 0) { Fail "screenshot mode failed ($($p.ExitCode))" }
 }
 $lines = Sums $out

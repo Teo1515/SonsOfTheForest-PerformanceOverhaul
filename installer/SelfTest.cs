@@ -66,11 +66,11 @@ internal static class SelfTest
         Scenario("Build: EXE version resource + embedded packages");
         var vi = FileVersionInfo.GetVersionInfo(Environment.ProcessPath!);
         Check($"version resource: '{vi.ProductName}' / '{vi.CompanyName}' / {vi.FileVersion} / {vi.ProductVersion}",
-            vi.ProductName == "Sons of the Forest Performance Overhaul" && vi.CompanyName == "TEO" && vi.FileVersion == "0.6.0.2" && vi.ProductVersion == "0.6.0-beta.2");
-        Check("embedded packages: 0.6.0-beta.2 + rollback 0.5.1", _ctx.Current?.Version == "0.6.0-beta.2" && _ctx.Rollback?.Version == "0.5.1", _ctx.Error);
+            vi.ProductName == "Sons of the Forest Performance Overhaul" && vi.CompanyName == "TEO" && vi.FileVersion == "0.6.0.3" && vi.ProductVersion == "0.6.0-beta.3");
+        Check("embedded packages: 0.6.0-beta.3 + rollback 0.5.1", _ctx.Current?.Version == "0.6.0-beta.3" && _ctx.Rollback?.Version == "0.5.1", _ctx.Error);
         if (_ctx.Current == null || _ctx.Rollback == null) return;
         var cur = _ctx.Current.VerifyPayload(Log); var rb = _ctx.Rollback.VerifyPayload(Log);
-        Check("0.6.0-beta.2 payload: Preload ed19bb09…, FrameGen e8842def…, 2 AMD DLLs pinned",
+        Check("0.6.0-beta.3 payload: Preload e3c13733…, FrameGen e8842def…, 2 AMD DLLs pinned",
             cur[Package.CorePatcher] == KnownBuilds.PreloadCurrentSha && cur[@"Mods\SotfPerfOverhaul.FrameGen.dll"].StartsWith("e8842def") &&
             ThirdParty.FsrFiles.All(n => cur[Path.Combine(ThirdParty.FfxFolder, n)] == ThirdParty.FsrHashes()[n]));
         Check("rollback payload: 0.5.1 public rebuild Preload 8be94d21…, FrameGen 64290968…",
@@ -117,7 +117,7 @@ internal static class SelfTest
         {
             var r = inst.Install(new() { GameDir = gA, StreamlineSource = slZip, FrameGeneration = "DLSSG", FrameMultiplier = "2", ApplySettings = true });
             var info = ModInstaller.Detect(gA);
-            Check("installed 0.6.0-beta.2 by this setup", info.IsCurrent && info.Source == "setup" && r.Version == "0.6.0-beta.2");
+            Check("installed 0.6.0-beta.3 by this setup", info.IsCurrent && info.Source == "setup" && r.Version == "0.6.0-beta.3");
             Check("Streamline 6 DLLs from the local SDK zip (pinned SHA-256 + NVIDIA signature)", r.DlssAvailable && ThirdParty.StreamlineFiles.All(n => File.Exists(Path.Combine(gA, ThirdParty.SlFolder, n))));
             Check("AMD FSR DLLs + licenses installed", ThirdParty.FsrFiles.All(n => File.Exists(Path.Combine(gA, ThirdParty.FfxFolder, n))) && File.Exists(Path.Combine(gA, @"_Redloader\Patchers\SotfPerfOverhaul.licenses\THIRD_PARTY.txt")));
             Check("cfg: DLSSG, x2", ModConfig.ReadFrameGeneration(gA) == "DLSSG" && ModConfig.ReadFrameMultiplier(gA) == "2");
@@ -125,7 +125,7 @@ internal static class SelfTest
             Check($"verify: {v.Ok} files OK, none missing / corrupt", v.Missing.Count + v.Corrupt.Count == 0 && v.Ok >= 12);
             var st = JsonDocument.Parse(StatusReport.Json(gA)).RootElement;
             Check("status JSON: version, files, generator, RedLoader, GPU technologies",
-                st.GetProperty("installed").GetProperty("version").GetString() == "0.6.0-beta.2" && st.GetProperty("files").GetProperty("missing").GetArrayLength() == 0 &&
+                st.GetProperty("installed").GetProperty("version").GetString() == "0.6.0-beta.3" && st.GetProperty("files").GetProperty("missing").GetArrayLength() == 0 &&
                 st.GetProperty("frameGeneration").GetString() == "DLSSG" && st.GetProperty("redLoader").GetProperty("version").GetString() == "0.8.6" &&
                 st.GetProperty("gpu").GetProperty("nvidiaDlssFrameGeneration").GetProperty("available").GetBoolean());
             var man = File.ReadAllText(Path.Combine(gA, InstallManifest.RelPath));
@@ -181,7 +181,7 @@ internal static class SelfTest
             // the simulated alpha install uses the embedded 0.5.1 files (public rebuild); a real alpha install (Preload d6389a22) is "0.5.1-alpha"
             Check($"detected: {d0.Version} by install.ps1", (d0.Version == "0.5.1" || d0.Version == "0.5.1-alpha") && d0.Source == "install.ps1");
             var r = inst.Install(new() { GameDir = gB, StreamlineDownload = false });
-            Check("updated to 0.6.0-beta.2; Streamline from the alpha install kept (re-verified)", ModInstaller.Detect(gB).IsCurrent && r.DlssAvailable);
+            Check("updated to 0.6.0-beta.3; Streamline from the alpha install kept (re-verified)", ModInstaller.Detect(gB).IsCurrent && r.DlssAvailable);
             Check("cfg kept (DLSSG) and adopted into the manifest", ModConfig.ReadFrameGeneration(gB) == "DLSSG" && InstallManifest.TryLoad(gB)!.Files.Any(f => f.IsConfig));
             var bk = Directory.GetFiles(Path.Combine(gB, Transaction.BackupRoot), "*", SearchOption.AllDirectories);
             Check("backup: old 0.5.1 patcher + cfg copy in SotfPerfOverhaul.backup\\<stamp>",
@@ -209,7 +209,9 @@ internal static class SelfTest
                 ModInstaller.Detect(gC).IsCurrent && !File.Exists(Path.Combine(p, ModInstaller.SwitcherMarker)) && !File.Exists(Path.Combine(p, "SotfPerfOverhaul.caps.json"))
                 && !File.Exists(Path.Combine(p, "SotfPerfOverhaul.health")) && !ModInstaller.IsEmergencyDisabled(gC));
             Check("cfg kept: FSR, frame_multiplier 2, user comment line", ModConfig.ReadFrameGeneration(gC) == "FSR" && ModConfig.ReadFrameMultiplier(gC) == "2" && File.ReadAllText(Path.Combine(gC, ModConfig.RelPath)).Contains("# user note"));
-            Check($"identical files left alone (AMD DLLs{(dev1 != null ? ", FrameGen" : "")}): unchanged {r.Unchanged}", r.Unchanged >= (dev1 != null ? 3 : 2));
+            // the AMD DLLs are identical in every 0.6 layout; the 0.6.0-dev.1 FrameGen is a developer build and is replaced by the
+            // release build (no developer code since 0.6.0-beta.2), so it is not expected among the unchanged files
+            Check($"identical files left alone (AMD DLLs): unchanged {r.Unchanged}", r.Unchanged >= 2);
             Check(slZip != null ? "Streamline kept" : "Streamline: none available offline -> DLSS unavailable, install OK", slZip != null ? r.DlssAvailable : !r.DlssAvailable);
             Check("verify OK", ModInstaller.Verify(gC).Count == 0);
             CheckProtected(gC, protC);
@@ -236,7 +238,7 @@ internal static class SelfTest
             var rr = inst.Repair(new() { GameDir = gG, StreamlineDownload = false });
             Check("repair keeps 0.5.1", ModInstaller.Detect(gG).IsRollback && rr.Changed == 0);
             inst.Install(new() { GameDir = gG, StreamlineDownload = false });
-            Check("update back to 0.6.0-beta.2", ModInstaller.Detect(gG).IsCurrent && ModInstaller.Verify(gG).Count == 0 && File.Exists(Path.Combine(gG, ThirdParty.FfxFolder, ThirdParty.FsrFiles[1])));
+            Check("update back to 0.6.0-beta.3", ModInstaller.Detect(gG).IsCurrent && ModInstaller.Verify(gG).Count == 0 && File.Exists(Path.Combine(gG, ThirdParty.FfxFolder, ThirdParty.FsrFiles[1])));
             CheckProtected(gG, protG);
         }
 
@@ -360,7 +362,7 @@ internal static class SelfTest
             Check("install --generator DLSSG without Streamline -> exit 4 (generator unavailable, cfg Off)", Silent("--action", "install", "--generator", "DLSSG", "--no-download") == 4 && ModConfig.ReadFrameGeneration(gL) == "Off");
             if (slZip != null) Check("repair --streamline-zip -> exit 0, DLSS available", Silent("--action", "repair", "--streamline-zip", slZip) == 0 && File.Exists(Path.Combine(gL, ThirdParty.SlFolder, "sl.interposer.dll")));
             Check("rollback051 -> exit 0", Silent("--action", "rollback051", "--no-download") == 0 && ModInstaller.Detect(gL).IsRollback);
-            Check("update -> exit 0 (back to 0.6.0-beta.2)", Silent("--action", "update", "--no-download") == 0 && ModInstaller.Detect(gL).IsCurrent);
+            Check("update -> exit 0 (back to 0.6.0-beta.3)", Silent("--action", "update", "--no-download") == 0 && ModInstaller.Detect(gL).IsCurrent);
             Check("uninstall -> exit 0", Silent("--action", "uninstall") == 0 && !ModInstaller.Detect(gL).Present);
             var gL2 = FakeGame("L2 silent otherredloader");
             File.WriteAllText(Path.Combine(gL2, @"_Redloader\info.json"), "{\"version\":\"0.7.1\"}");

@@ -2,7 +2,7 @@
   <!--
     Sons of the Forest Performance Overhaul - portable setup (WinForms, .NET 10 LTS, single self-contained EXE, payload embedded).
     Release (stages payload\ from the verified builds, publishes, screenshots, SHA256SUMS -> dist\SotfPerfOverhaul-<version>\):
-      powershell -ExecutionPolicy Bypass -File make_package.ps1 -Version 0.6.0-beta.2
+      powershell -ExecutionPolicy Bypass -File make_package.ps1 -Version 0.6.0-beta.3
     Plain publish of whatever is staged in payload\ (-> installer\publish\):
       dotnet publish -c Release
   -->
@@ -25,10 +25,10 @@
     <Copyright>Copyright (c) 2026 TEO (MIT)</Copyright>
     <AssemblyTitle>Sons of the Forest Performance Overhaul Setup 0.6.0 Beta</AssemblyTitle>
     <Description>Setup for Sons of the Forest Performance Overhaul (NVIDIA DLSS / AMD FSR frame generation mod)</Description>
-    <Version>0.6.0.2</Version>
-    <AssemblyVersion>0.6.0.2</AssemblyVersion>
-    <FileVersion>0.6.0.2</FileVersion>
-    <InformationalVersion>0.6.0-beta.2</InformationalVersion>
+    <Version>0.6.0.3</Version>
+    <AssemblyVersion>0.6.0.3</AssemblyVersion>
+    <FileVersion>0.6.0.3</FileVersion>
+    <InformationalVersion>0.6.0-beta.3</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- single self-contained EXE for win-x64: runs without an installed .NET -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -50,7 +50,7 @@
     <!-- trust anchors for the third-party runtime DLLs: compiled into the EXE so they cannot be swapped next to it -->
     <EmbeddedResource Include="payload_meta\nvidia_streamline_2.14.16.sha256" LogicalName="nvidia_streamline_2.14.16.sha256" />
     <EmbeddedResource Include="payload_meta\amd_fsr_sdk_2.4.0.sha256" LogicalName="amd_fsr_sdk_2.4.0.sha256" />
-    <!-- the mod packages staged by make_package.ps1 (current 0.6.0-beta.2 + rollback 0.5.1), extracted to %TEMP% at start -->
+    <!-- the mod packages staged by make_package.ps1 (current 0.6.0-beta.3 + rollback 0.5.1), extracted to %TEMP% at start -->
     <EmbeddedResource Include="payload\**\*" LogicalName="pkg\%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\app.ico" LogicalName="asset\app.ico" />
     <EmbeddedResource Include="Assets\app.png" LogicalName="asset\app.png" />

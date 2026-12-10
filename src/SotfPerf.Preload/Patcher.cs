@@ -51,7 +51,7 @@ public unsafe class PreloadPatcher : BasePatcher
         catch (Exception e) { Native.Log("Initialize failed: " + e); }
     }
 
-    public const string Version = "0.6.0-beta.2";
+    public const string Version = "0.6.0-beta.3";
     public static string ModeSummary = "not initialised";
     /// <summary>Backend this game session started with: off | bridge | dlssg | fsr.</summary>
     public static string StartupBackend = "off";

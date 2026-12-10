@@ -1,4 +1,4 @@
-# GPU compatibility / Совместимость видеокарт — v0.6.0 Beta (0.6.0-beta.2)
+# GPU compatibility / Совместимость видеокарт — v0.6.0 Beta (0.6.0-beta.3)
 
 **Only one GPU has been tested on real hardware: NVIDIA GeForce RTX 4090** (Windows 11, driver 610.88, 2560×1440, 165 Hz VRR).
 Everything else in this table is what the official SDKs state — **not verified** by tests of this project.
